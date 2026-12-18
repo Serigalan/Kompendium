@@ -9,7 +9,10 @@ import androidx.compose.runtime.setValue
 import com.serigalan.kompendium.R
 import java.io.File
 import java.security.MessageDigest
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -40,7 +43,31 @@ data class Settings(
     val justify: Boolean = true,
     /** Article text hyphenated with the patterns of the article's language. */
     val hyphenate: Boolean = true,
-    val lang: String = "de",
+    /** Language of articles, search and news; null follows the phone. */
+    val lang: String? = null,
+    /** Language of the interface; null follows the phone. */
+    val appLang: String? = null,
+) {
+    val articleLang: String get() = lang ?: systemArticleLang()
+}
+
+/** The phone's first language. */
+private fun systemLanguage(): String = android.os.LocaleList.getDefault()[0]?.language.let { if (it == "no") "nb" else it } ?: "en"
+
+/** The phone's language if Wikipedia offers it here, otherwise English. */
+fun systemArticleLang(): String = systemLanguage().takeIf { lang -> LANGUAGES.any { it.first == lang } } ?: "en"
+
+/** The phone's language if the interface has it, otherwise English. */
+fun systemAppLang(): String = systemLanguage().takeIf { lang -> APP_LANGUAGES.any { it.first == lang } } ?: "en"
+
+/** An article saved with its pictures for reading without internet. */
+@Serializable
+data class Download(
+    val lang: String,
+    val title: String,
+    val time: Long,
+    /** Addresses of the pictures saved with it. */
+    val pictures: List<String> = emptyList(),
 )
 
 /** A reading position: article, chapter (-1 = start page) and the first line of the page. */
@@ -63,6 +90,9 @@ data class Tab(val id: Long, val history: List<Spot>) {
     val spot: Spot get() = history.last()
 }
 
+/** Languages of the interface, as in res/values*. */
+val APP_LANGUAGES = listOf("en" to "English", "de" to "Deutsch")
+
 val LANGUAGES = listOf(
     "de" to "Deutsch", "en" to "English", "fr" to "Français", "es" to "Español", "it" to "Italiano",
     "nl" to "Nederlands", "pl" to "Polski", "pt" to "Português", "sv" to "Svenska", "da" to "Dansk",
@@ -71,8 +101,8 @@ val LANGUAGES = listOf(
 )
 
 /**
- * Settings, open tabs and the offline copies of articles. Articles of open tabs are never
- * evicted, so a tab stays readable without network.
+ * Settings, open tabs, downloads and the offline copies of articles. Articles of open tabs and
+ * downloaded articles are never evicted, so they stay readable without network.
  */
 class Store(
     private val files: File,
@@ -84,11 +114,21 @@ class Store(
     private val articleDir = File(files, "articles").apply { mkdirs() }
     private val tabsFile = File(files, "tabs.json")
     private val newsFile = File(files, "news.json")
+    private val downloadsFile = File(files, "downloads.json")
+    private val pictureDir = File(files, "pictures").apply { mkdirs() }
 
     var settings by mutableStateOf(loadSettings())
         private set
 
     val tabs = mutableStateListOf<Tab>().apply { addAll(loadTabs()) }
+
+    val downloads = mutableStateListOf<Download>().apply { addAll(loadDownloads()) }
+
+    /** Articles being downloaded, as "lang|title". */
+    val downloading = mutableStateListOf<String>()
+
+    /** Downloads run here, so that they go on when the article is left. */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     fun update(change: (Settings) -> Settings) {
         settings = change(settings)
@@ -175,13 +215,13 @@ class Store(
         return article
     }
 
-    private fun articleFile(lang: String, title: String): File {
-        val digest = MessageDigest.getInstance("SHA-1").digest("$lang|$title".toByteArray())
-        return File(articleDir, digest.joinToString("") { "%02x".format(it) } + ".json")
-    }
+    private fun articleFile(lang: String, title: String): File = File(articleDir, sha1("$lang|$title") + ".json")
+
+    private fun sha1(text: String): String =
+        MessageDigest.getInstance("SHA-1").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
 
     private fun keptFiles(): Set<File> =
-        tabs.flatMap { it.history }.map { articleFile(it.lang, it.title) }.toSet()
+        (tabs.flatMap { it.history }.map { articleFile(it.lang, it.title) } + downloads.map { articleFile(it.lang, it.title) }).toSet()
 
     private fun evict(max: Int = 120) {
         val all = articleDir.listFiles()?.toList().orEmpty()
@@ -190,18 +230,91 @@ class Store(
         all.filter { it !in kept }.sortedBy { it.lastModified() }.take(all.size - max).forEach { it.delete() }
     }
 
-    fun cacheBytes(): Long =
-        (articleDir.listFiles()?.sumOf { it.length() } ?: 0L) + File(files.parentFile, "cache/images").walkSize()
+    /** Size of what [clearCache] would remove. */
+    fun cacheBytes(): Long {
+        val kept = keptFiles()
+        return (articleDir.listFiles()?.filter { it !in kept }?.sumOf { it.length() } ?: 0L) +
+            File(files.parentFile, "cache/images").walkSize()
+    }
 
     private fun File.walkSize(): Long = if (exists()) walkTopDown().filter { it.isFile }.sumOf { it.length() } else 0L
 
-    /** Removes everything that open tabs do not need, and all cached pictures. */
+    /** Removes everything that open tabs and downloads do not need, and all cached pictures. */
     fun clearCache() {
         val kept = keptFiles()
         articleDir.listFiles()?.filter { it !in kept }?.forEach { it.delete() }
         newsFile.delete()
         clearImages()
     }
+
+    // ---- Downloads ----------------------------------------------------------------------------
+
+    fun isDownloaded(lang: String, title: String): Boolean = downloads.any { it.lang == lang && it.title == title }
+
+    /** The saved copy of a picture of a downloaded article, if there is one. */
+    fun picture(url: String): File? = pictureFile(url).takeIf { it.exists() }
+
+    private fun pictureFile(url: String): File = File(pictureDir, sha1(url))
+
+    /**
+     * Keeps [article] for reading without internet, with its pictures unless pictures are
+     * switched off. Pictures that cannot be fetched are left out; they load later when online.
+     */
+    suspend fun download(article: Article) {
+        val key = article.lang + "|" + article.title
+        if (key in downloading) return
+        downloading += key
+        try {
+            val urls = if (settings.images) article.pictureUrls() else emptyList()
+            withContext(Dispatchers.IO) {
+                writeAtomic(articleFile(article.lang, article.title), json.encodeToString(Article.serializer(), article))
+                for (url in urls) {
+                    val file = pictureFile(url)
+                    if (file.exists()) continue
+                    val bytes = try {
+                        wiki.bytes(url)
+                    } catch (e: java.io.IOException) {
+                        continue
+                    }
+                    writeAtomic(file, bytes)
+                }
+            }
+            val old = downloads.firstOrNull { it.lang == article.lang && it.title == article.title }
+            if (old != null) downloads.remove(old)
+            downloads.add(0, Download(article.lang, article.title, System.currentTimeMillis(), urls))
+            saveDownloads()
+            if (old != null) deletePictures(old.pictures - urls.toSet())
+        } finally {
+            downloading -= key
+        }
+    }
+
+    fun startDownload(article: Article) {
+        scope.launch { download(article) }
+    }
+
+    fun removeDownload(lang: String, title: String) {
+        val download = downloads.firstOrNull { it.lang == lang && it.title == title } ?: return
+        downloads.remove(download)
+        saveDownloads()
+        deletePictures(download.pictures)
+    }
+
+    /** Deletes saved pictures that no other download uses. */
+    private fun deletePictures(urls: Collection<String>) {
+        val used = downloads.flatMap { it.pictures }.toSet()
+        urls.filter { it !in used }.forEach { pictureFile(it).delete() }
+    }
+
+    fun downloadBytes(): Long =
+        downloads.sumOf { articleFile(it.lang, it.title).length() } + pictureDir.walkSize()
+
+    private fun loadDownloads(): List<Download> = runCatching {
+        json.decodeFromString(ListSerializer(Download.serializer()), downloadsFile.readText())
+    }.getOrDefault(emptyList())
+
+    private fun saveDownloads() =
+        writeAtomic(downloadsFile, json.encodeToString(ListSerializer(Download.serializer()), downloads.toList()))
 
     // ---- News ---------------------------------------------------------------------------------
 
@@ -220,12 +333,21 @@ class Store(
         return items
     }
 
-    private fun writeAtomic(file: File, text: String) {
+    private fun writeAtomic(file: File, text: String) = writeAtomic(file, text.toByteArray())
+
+    private fun writeAtomic(file: File, bytes: ByteArray) {
         val tmp = File(file.parentFile, file.name + ".tmp")
-        tmp.writeText(text)
+        tmp.writeBytes(bytes)
         if (!tmp.renameTo(file)) {
             file.delete()
             tmp.renameTo(file)
         }
     }
 }
+
+/** Addresses of all pictures of an article, the lead picture first. */
+fun Article.pictureUrls(): List<String> =
+    (listOfNotNull(leadImage) + lead + chapters.flatMap { it.blocks })
+        .filterIsInstance<Block.Image>()
+        .map { it.url }
+        .distinct()

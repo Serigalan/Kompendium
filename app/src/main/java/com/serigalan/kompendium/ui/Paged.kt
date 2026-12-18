@@ -1,15 +1,19 @@
 package com.serigalan.kompendium.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
@@ -21,12 +25,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
@@ -34,6 +36,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.ParentDataModifier
 import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -43,6 +46,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.mudita.mmd.R as MmdR
 import com.serigalan.kompendium.R
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -297,21 +301,35 @@ suspend fun PointerInputScope.detectPageSwipes(onTurn: (forward: Boolean) -> Uni
     }
 }
 
-/** Right-hand page bar of list screens: arrow up, position, arrow down (as in the Bible app). */
+/**
+ * Scrollbar in the style of MMD's lists: filled arrows, dotted when there is no page in that
+ * direction, and between them an outlined track whose thumb marks the current page.
+ */
 @Composable
 fun PageBar(state: PagedState, modifier: Modifier = Modifier) {
     Column(
-        modifier = modifier.width(48.dp).fillMaxHeight().padding(end = 4.dp),
+        modifier = modifier.width(40.dp).fillMaxHeight(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Arrow(up = true, enabled = state.canBack) { state.turn(false) }
-        Canvas(Modifier.weight(1f).width(9.dp).padding(vertical = 6.dp)) {
-            val n = state.count
-            if (n <= 1) return@Canvas
-            val line = 1.dp.toPx()
-            drawRect(Color.Black, topLeft = Offset((size.width - line) / 2, 0f), size = Size(line, size.height))
-            val seg = size.height / n
-            drawRect(Color.Black, topLeft = Offset(0f, seg * state.page), size = Size(size.width, seg))
+        Box(
+            Modifier
+                .weight(1f)
+                .padding(vertical = 4.dp)
+                .width(8.dp)
+                .border(1.dp, Ink, RoundedCornerShape(4.dp)),
+        ) {
+            Canvas(Modifier.fillMaxSize()) {
+                val n = state.count
+                if (n <= 1) return@Canvas
+                val seg = size.height / n
+                drawRoundRect(
+                    Ink,
+                    topLeft = Offset(0f, seg * state.page),
+                    size = Size(size.width, seg),
+                    cornerRadius = CornerRadius(4.dp.toPx()),
+                )
+            }
         }
         Arrow(up = false, enabled = state.canForward) { state.turn(true) }
     }
@@ -320,27 +338,20 @@ fun PageBar(state: PagedState, modifier: Modifier = Modifier) {
 @Composable
 private fun Arrow(up: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val description = stringResource(if (up) R.string.page_previous else R.string.page_next)
+    val icon = when {
+        up && enabled -> MmdR.drawable.chevron_filled_up
+        up -> MmdR.drawable.chevron_dotted_up
+        enabled -> MmdR.drawable.chevron_filled_down
+        else -> MmdR.drawable.chevron_dotted_down
+    }
     Box(
         modifier = Modifier
-            .size(48.dp)
+            .size(width = 40.dp, height = 44.dp)
             .semantics { contentDescription = description }
             .clickable(enabled = enabled, role = Role.Button, interactionSource = null, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.size(width = 18.dp, height = 11.dp)) {
-            val color = if (enabled) Color.Black else Color(0xFFB0B0B0)
-            val w = size.width
-            val h = size.height
-            val sw = 2.5.dp.toPx()
-            val path = androidx.compose.ui.graphics.Path().apply {
-                if (up) {
-                    moveTo(sw / 2, h - sw / 2); lineTo(w / 2, sw / 2); lineTo(w - sw / 2, h - sw / 2)
-                } else {
-                    moveTo(sw / 2, sw / 2); lineTo(w / 2, h - sw / 2); lineTo(w - sw / 2, sw / 2)
-                }
-            }
-            drawPath(path, color, style = Stroke(sw, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        }
+        Image(painterResource(icon), contentDescription = null, modifier = Modifier.size(24.dp))
     }
 }
 

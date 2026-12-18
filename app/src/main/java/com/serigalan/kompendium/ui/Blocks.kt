@@ -152,7 +152,7 @@ private fun ImageItem(block: Block.Image, expanded: SnapshotStateMap<String, Boo
         val width = if (natural > maxHeight) height / ratio else page.width
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             AsyncImage(
-                model = block.url,
+                model = LocalStore.current.picture(block.url) ?: block.url,
                 contentDescription = caption ?: stringResource(R.string.picture),
                 modifier = Modifier.size(width.coerceAtMost(page.width), height),
                 placeholder = ColorPainter(Faint.copy(alpha = 0.12f)),
@@ -197,8 +197,8 @@ fun ListHeading(text: String, first: Boolean = false) {
     )
 }
 
-/** A thin rule child between list entries. */
+/** A dashed rule child below a list entry. */
 @Composable
 fun ListRule() {
-    Box(Modifier.fillMaxWidth().height(1.dp).background(Ink))
+    DashedDivider()
 }

@@ -119,6 +119,14 @@ class Wiki(val client: OkHttpClient = defaultClient()) {
         return Parser.newsPage(html)
     }
 
+    /** The bytes behind [url], such as a picture. */
+    suspend fun bytes(url: String): ByteArray = withContext(Dispatchers.IO) {
+        client.newCall(Request.Builder().url(url).build()).execute().use { response ->
+            if (!response.isSuccessful) throw WikiException("HTTP ${response.code}", notFound = response.code == 404)
+            response.body.bytes()
+        }
+    }
+
     private fun getJson(url: HttpUrl) =
         client.newCall(Request.Builder().url(url).build()).execute().use { response ->
             if (response.code == 404) throw WikiException("Not found", notFound = true)

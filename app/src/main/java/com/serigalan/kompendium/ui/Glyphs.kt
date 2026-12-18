@@ -48,8 +48,23 @@ object Glyphs {
         moveTo(9f, 12f); lineTo(20f, 12f)
         moveTo(9f, 17.5f); lineTo(20f, 17.5f)
     }
+    /** Arrow into a tray: save for reading offline. */
+    val Download = glyph {
+        moveTo(12f, 4f); lineTo(12f, 14.5f)
+        moveTo(7.5f, 10f); lineTo(12f, 14.5f); lineTo(16.5f, 10f)
+        moveTo(4.5f, 15f); lineTo(4.5f, 19.5f); lineTo(19.5f, 19.5f); lineTo(19.5f, 15f)
+    }
+    /** Check mark over a tray: saved for reading offline. */
+    val Downloaded = glyph {
+        moveTo(7f, 9.5f); lineTo(10.5f, 13f); lineTo(17f, 6.5f)
+        moveTo(4.5f, 15f); lineTo(4.5f, 19.5f); lineTo(19.5f, 19.5f); lineTo(19.5f, 15f)
+    }
     val Next = glyph {
         moveTo(9f, 5f); lineTo(16f, 12f); lineTo(9f, 19f)
+    }
+    /** Thin chevron at the end of a list row that opens a page. */
+    val RowNext = glyph(strokeWidth = 1.5f) {
+        moveTo(10f, 5f); lineTo(16f, 11.75f); lineTo(10f, 18.5f)
     }
     val Close = glyph {
         moveTo(6f, 6f); lineTo(18f, 18f)
@@ -66,7 +81,7 @@ object Glyphs {
         moveTo(5f, 15f); lineTo(12f, 8f); lineTo(19f, 15f)
     }
 
-    private fun glyph(build: PathBuilder.() -> Unit): ImageVector =
+    private fun glyph(strokeWidth: Float = 2f, build: PathBuilder.() -> Unit): ImageVector =
         ImageVector.Builder(
             defaultWidth = 24.dp,
             defaultHeight = 24.dp,
@@ -76,7 +91,7 @@ object Glyphs {
             pathData = PathData(build),
             fill = null,
             stroke = SolidColor(Color.Black),
-            strokeLineWidth = 2f,
+            strokeLineWidth = strokeWidth,
             strokeLineCap = StrokeCap.Round,
             strokeLineJoin = StrokeJoin.Round,
         ).build()

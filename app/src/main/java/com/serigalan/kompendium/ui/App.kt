@@ -34,7 +34,9 @@ sealed interface Screen {
     data object Search : Screen
     data object Tabs : Screen
     data object Menu : Screen
+    data class MenuPage(val section: MenuSection) : Screen
     data object Languages : Screen
+    data object Downloads : Screen
     data object About : Screen
     data class News(val index: Int) : Screen
     data class Read(val tabId: Long) : Screen
@@ -123,7 +125,9 @@ fun App(store: Store, nav: Nav, session: Session = remember { Session() }, onScr
                     Screen.Search -> SearchScreen(nav, session)
                     Screen.Tabs -> TabsScreen(nav)
                     Screen.Menu -> MenuScreen(nav)
+                    is Screen.MenuPage -> MenuPageScreen(nav, top.section)
                     Screen.Languages -> LanguagesScreen(nav)
+                    Screen.Downloads -> DownloadsScreen(nav)
                     Screen.About -> AboutScreen(nav)
                     is Screen.News -> NewsScreen(nav, session, top.index)
                     is Screen.Read -> ReadScreen(nav, top.tabId)
@@ -141,6 +145,8 @@ fun App(store: Store, nav: Nav, session: Session = remember { Session() }, onScr
 fun PagedList(
     state: PagedState,
     modifier: Modifier = Modifier,
+    /** False for lists of rows that reach the edges, like the menu; rows then pad their text. */
+    inset: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     KeyTurnTarget { state.turn(it) }
@@ -152,7 +158,10 @@ fun PagedList(
             Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .padding(start = 16.dp, top = 14.dp, bottom = 10.dp, end = if (pages) 4.dp else 16.dp),
+                .then(
+                    if (inset) Modifier.padding(start = 16.dp, top = 14.dp, bottom = 10.dp, end = if (pages) 4.dp else 16.dp)
+                    else Modifier,
+                ),
         ) {
             CompositionLocalProvider(LocalPageSize provides DpSize(maxWidth, maxHeight)) {
                 Paged(state, Modifier.fillMaxSize(), content = content)

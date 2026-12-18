@@ -1,12 +1,17 @@
 package com.serigalan.kompendium.ui
 
+import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
@@ -46,6 +52,7 @@ import com.mudita.mmd.components.text.TextMMD
 import com.mudita.mmd.components.text_field.TextFieldMMD
 import com.serigalan.kompendium.BuildConfig
 import com.serigalan.kompendium.R
+import com.serigalan.kompendium.data.APP_LANGUAGES
 import com.serigalan.kompendium.data.LANGUAGES
 import com.serigalan.kompendium.data.NewsItem
 import com.serigalan.kompendium.data.PageKeys
@@ -54,7 +61,11 @@ import com.serigalan.kompendium.data.Span
 import com.serigalan.kompendium.data.Store
 import com.serigalan.kompendium.data.Tab
 import com.serigalan.kompendium.data.TextSize
+import com.serigalan.kompendium.data.systemAppLang
+import com.serigalan.kompendium.data.systemArticleLang
 import java.io.IOException
+import java.text.DateFormat
+import java.util.Date
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -73,7 +84,7 @@ private const val NEWS_MAX_AGE = 30 * 60 * 1000L
 @Composable
 fun HomeScreen(nav: Nav, session: Session) {
     val store = LocalStore.current
-    val lang = store.settings.lang
+    val lang = store.settings.articleLang
     LaunchedEffect(lang) {
         val stale = System.currentTimeMillis() - session.newsAt > NEWS_MAX_AGE
         if (session.newsLang != lang) {
@@ -102,8 +113,8 @@ fun HomeScreen(nav: Nav, session: Session) {
                 news != null && news.isEmpty() -> Note(stringResource(R.string.news_none))
             }
             news.orEmpty().take(3).forEachIndexed { i, item ->
-                if (i > 0) ListRule()
                 NewsEntry(item) { nav.open(Screen.News(i)) }
+                ListRule()
             }
             session.newsError?.let { Note(stringResource(it)) }
         }
@@ -134,7 +145,7 @@ fun NewsScreen(nav: Nav, session: Session, index: Int) {
             left = HeaderAction(Glyphs.Back, stringResource(R.string.back)) { nav.back() },
         )
         val state = remember(index) { PagedState() }
-        val lang = session.newsLang ?: store.settings.lang
+        val lang = session.newsLang ?: store.settings.articleLang
         PagedList(state) {
             if (item == null) {
                 Note(stringResource(R.string.news_gone))
@@ -159,7 +170,7 @@ fun NewsScreen(nav: Nav, session: Session, index: Int) {
 @Composable
 fun SearchScreen(nav: Nav, session: Session) {
     val store = LocalStore.current
-    val lang = store.settings.lang
+    val lang = store.settings.articleLang
     val scope = rememberCoroutineScope()
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -219,8 +230,7 @@ fun SearchScreen(nav: Nav, session: Session) {
                 session.searchError != null -> Note(stringResource(session.searchError!!))
                 results == null -> Note(stringResource(R.string.search_prompt))
                 results.isEmpty() -> Note(stringResource(R.string.search_no_results, session.query.trim()))
-                else -> results.forEachIndexed { i, hit ->
-                    if (i > 0) ListRule()
+                else -> results.forEach { hit ->
                     Column(
                         Modifier
                             .fillMaxWidth()
@@ -238,6 +248,7 @@ fun SearchScreen(nav: Nav, session: Session) {
                         if (!detail.isNullOrBlank()) {
                             TextMMD(text = detail, style = smallStyle(), maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
+                        DashedDivider(Modifier.padding(top = 10.dp))
                     }
                 }
             }
@@ -262,8 +273,7 @@ fun TabsScreen(nav: Nav) {
             if (tabs.isEmpty()) {
                 Note(stringResource(R.string.tabs_empty))
             }
-            tabs.toList().forEachIndexed { i, tab ->
-                if (i > 0) ListRule()
+            tabs.toList().forEach { tab ->
                 TabEntry(tab, onOpen = { nav.read(tab.id) }, onClose = { store.close(tab.id) })
             }
             if (tabs.size > 1) {
@@ -280,89 +290,173 @@ fun TabsScreen(nav: Nav) {
 @Composable
 private fun TabEntry(tab: Tab, onOpen: () -> Unit, onClose: () -> Unit) {
     val spot = tab.spot
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(
-            Modifier
-                .weight(1f)
-                .clickable(interactionSource = null, indication = null, role = Role.Button, onClick = onOpen),
-        ) {
-            TextMMD(
-                text = spot.title,
-                style = readingStyle().copy(fontWeight = FontWeight.Bold),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            val where = when {
-                spot.chapter < 0 -> stringResource(R.string.overview)
-                spot.chapterTitle.isNullOrEmpty() -> stringResource(R.string.chapter_number, spot.chapter + 1)
-                else -> stringResource(R.string.chapter_titled, spot.chapter + 1, spot.chapterTitle)
+    val where = when {
+        spot.chapter < 0 -> stringResource(R.string.overview)
+        spot.chapterTitle.isNullOrEmpty() -> stringResource(R.string.chapter_number, spot.chapter + 1)
+        else -> stringResource(R.string.chapter_titled, spot.chapter + 1, spot.chapterTitle)
+    }
+    EntryRow(spot.title, where, stringResource(R.string.tab_close), onOpen, onClose)
+}
+
+/** A list entry with a title, a second line and an outlined close button. */
+@Composable
+private fun EntryRow(title: String, detail: String, closeDescription: String, onOpen: () -> Unit, onClose: () -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(
+                Modifier
+                    .weight(1f)
+                    .clickable(interactionSource = null, indication = null, role = Role.Button, onClick = onOpen),
+            ) {
+                TextMMD(
+                    text = title,
+                    style = readingStyle().copy(fontWeight = FontWeight.Bold),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                TextMMD(text = detail, style = smallStyle(), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            TextMMD(text = where, style = smallStyle(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.width(10.dp))
+            OutlinedIconButton(Glyphs.Close, closeDescription, onClose)
         }
-        Box(
-            Modifier
-                .size(48.dp)
-                .clickable(interactionSource = null, indication = null, role = Role.Button, onClickLabel = stringResource(R.string.close), onClick = onClose),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Glyphs.Close, contentDescription = stringResource(R.string.tab_close), tint = Ink, modifier = Modifier.size(24.dp))
-        }
+        DashedDivider(Modifier.padding(top = 10.dp))
     }
 }
 
 // ---- Menu -------------------------------------------------------------------------------------
 
+/** The parts of the menu, each on a page of its own. */
+enum class MenuSection(@StringRes val title: Int) {
+    PICTURES(R.string.pictures),
+    TEXT(R.string.text),
+    CONTROLS(R.string.controls),
+    LANGUAGE(R.string.language),
+    STORAGE(R.string.storage),
+}
+
 @Composable
 fun MenuScreen(nav: Nav) {
-    val store = LocalStore.current
-    val settings = store.settings
-    var cleared by remember { mutableIntStateOf(0) }
-    val cacheBytes by produceState(-1L, cleared) { value = withContext(Dispatchers.IO) { store.cacheBytes() } }
     Column(Modifier.fillMaxSize()) {
         Header(title = stringResource(R.string.tab_menu))
         val state = remember { PagedState() }
-        PagedList(state) {
-            ListHeading(stringResource(R.string.pictures), first = true)
-            SwitchRow(stringResource(R.string.pictures_show), settings.images) { on -> store.update { it.copy(images = on) } }
-            SwitchRow(
-                label = stringResource(R.string.pictures_collapsed),
-                checked = settings.imagesCollapsed,
-                enabled = settings.images,
-            ) { on -> store.update { it.copy(imagesCollapsed = on) } }
-
-            ListHeading(stringResource(R.string.tab_bar))
-            SwitchRow(stringResource(R.string.tab_bar_always), settings.tabBar) { on -> store.update { it.copy(tabBar = on) } }
-
-            ListHeading(stringResource(R.string.page_keys))
-            PageKeys.entries.forEach { keys ->
-                RadioRow(stringResource(keys.label), settings.pageKeys == keys) { store.update { it.copy(pageKeys = keys) } }
+        PagedList(state, inset = false) {
+            MenuRow(stringResource(R.string.downloads)) { nav.open(Screen.Downloads) }
+            MenuSection.entries.forEach { section ->
+                MenuRow(stringResource(section.title)) { nav.open(Screen.MenuPage(section)) }
             }
+            MenuRow(stringResource(R.string.about)) { nav.open(Screen.About) }
+        }
+    }
+}
 
-            ListHeading(stringResource(R.string.text))
-            SwitchRow(stringResource(R.string.justify), settings.justify) { on -> store.update { it.copy(justify = on) } }
-            SwitchRow(stringResource(R.string.hyphenate), settings.hyphenate) { on -> store.update { it.copy(hyphenate = on) } }
+/**
+ * A row of a list that reaches the screen edges, laid out like the settings rows of Mudita's
+ * own apps: text from 16 dp, a control or chevron 16 dp from the right edge, and a dashed
+ * divider below that starts at 16 dp and runs to the edge.
+ */
+@Composable
+private fun ListRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+    Column(Modifier.pagedItem(before = 0.dp).fillMaxWidth().then(modifier)) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            content = content,
+        )
+        DashedDivider(Modifier.padding(start = 16.dp))
+    }
+}
 
-            ListHeading(stringResource(R.string.text_size))
-            TextSize.entries.forEach { size ->
-                RadioRow(stringResource(size.label), settings.textSize == size) { store.update { it.copy(textSize = size) } }
+/** A row that opens a page; a thin chevron at the end. */
+@Composable
+private fun MenuRow(label: String, onClick: () -> Unit) {
+    ListRow(Modifier.clickable(interactionSource = null, indication = null, role = Role.Button, onClick = onClick)) {
+        TextMMD(
+            text = label,
+            modifier = Modifier.weight(1f),
+            style = readingStyle(),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.width(8.dp))
+        Icon(Glyphs.RowNext, contentDescription = null, tint = Ink, modifier = Modifier.size(24.dp))
+    }
+}
+
+/** A heading above a group of rows. */
+@Composable
+private fun MenuHeading(text: String) {
+    PageText(
+        AnnotatedString(text),
+        headingStyle(3),
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 2.dp),
+        heading = true,
+        before = 0.dp,
+    )
+}
+
+@Composable
+fun MenuPageScreen(nav: Nav, section: MenuSection) {
+    val store = LocalStore.current
+    val settings = store.settings
+    Column(Modifier.fillMaxSize()) {
+        Header(
+            title = stringResource(section.title),
+            left = HeaderAction(Glyphs.Back, stringResource(R.string.back)) { nav.back() },
+        )
+        val state = remember(section) { PagedState() }
+        PagedList(state, inset = false) {
+            when (section) {
+                MenuSection.PICTURES -> {
+                    SwitchRow(stringResource(R.string.pictures_show), settings.images) { on -> store.update { it.copy(images = on) } }
+                    SwitchRow(
+                        label = stringResource(R.string.pictures_collapsed),
+                        checked = settings.imagesCollapsed,
+                        enabled = settings.images,
+                    ) { on -> store.update { it.copy(imagesCollapsed = on) } }
+                }
+                MenuSection.TEXT -> {
+                    SwitchRow(stringResource(R.string.justify), settings.justify) { on -> store.update { it.copy(justify = on) } }
+                    SwitchRow(stringResource(R.string.hyphenate), settings.hyphenate) { on -> store.update { it.copy(hyphenate = on) } }
+                    MenuHeading(stringResource(R.string.text_size))
+                    TextSize.entries.forEach { size ->
+                        RadioRow(stringResource(size.label), settings.textSize == size) { store.update { it.copy(textSize = size) } }
+                    }
+                }
+                MenuSection.CONTROLS -> {
+                    MenuHeading(stringResource(R.string.tab_bar))
+                    SwitchRow(stringResource(R.string.tab_bar_always), settings.tabBar) { on -> store.update { it.copy(tabBar = on) } }
+                    MenuHeading(stringResource(R.string.page_keys))
+                    PageKeys.entries.forEach { keys ->
+                        RadioRow(stringResource(keys.label), settings.pageKeys == keys) { store.update { it.copy(pageKeys = keys) } }
+                    }
+                }
+                MenuSection.LANGUAGE -> {
+                    MenuHeading(stringResource(R.string.language_app))
+                    RadioRow(stringResource(R.string.language_system, languageName(systemAppLang())), settings.appLang == null) {
+                        store.update { it.copy(appLang = null) }
+                    }
+                    APP_LANGUAGES.forEach { (code, name) ->
+                        RadioRow(name, settings.appLang == code) { store.update { it.copy(appLang = code) } }
+                    }
+                    MenuHeading(stringResource(R.string.language_articles))
+                    val articles = settings.lang?.let { languageName(it) }
+                        ?: stringResource(R.string.language_system, languageName(systemArticleLang()))
+                    MenuRow(articles) { nav.open(Screen.Languages) }
+                }
+                MenuSection.STORAGE -> {
+                    var cleared by remember { mutableIntStateOf(0) }
+                    val cacheBytes by produceState(-1L, cleared) { value = withContext(Dispatchers.IO) { store.cacheBytes() } }
+                    WideButton(
+                        label = if (cacheBytes < 0) stringResource(R.string.clear_cache)
+                        else stringResource(R.string.clear_cache_size, cacheBytes / 1_048_576.0),
+                        modifier = Modifier.padding(16.dp),
+                        trailing = null,
+                    ) {
+                        store.clearCache()
+                        cleared++
+                    }
+                }
             }
-
-            ListHeading(stringResource(R.string.language))
-            WideButton(label = languageName(settings.lang)) {
-                nav.open(Screen.Languages)
-            }
-
-            ListHeading(stringResource(R.string.storage))
-            WideButton(
-                label = if (cacheBytes < 0) stringResource(R.string.clear_cache)
-                else stringResource(R.string.clear_cache_size, cacheBytes / 1_048_576.0),
-                trailing = null,
-            ) {
-                store.clearCache()
-                cleared++
-            }
-
-            WideButton(label = stringResource(R.string.about), modifier = Modifier.pagedItem(before = 22.dp)) { nav.open(Screen.About) }
         }
     }
 }
@@ -374,18 +468,15 @@ private fun SwitchRow(
     enabled: Boolean = true,
     onChange: (Boolean) -> Unit,
 ) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .toggleable(
-                value = checked,
-                enabled = enabled,
-                role = Role.Switch,
-                interactionSource = null,
-                indication = null,
-                onValueChange = onChange,
-            ),
-        verticalAlignment = Alignment.CenterVertically,
+    ListRow(
+        Modifier.toggleable(
+            value = checked,
+            enabled = enabled,
+            role = Role.Switch,
+            interactionSource = null,
+            indication = null,
+            onValueChange = onChange,
+        ),
     ) {
         TextMMD(text = label, modifier = Modifier.weight(1f), style = readingStyle().copy(color = if (enabled) Ink else Faint))
         Spacer(Modifier.width(8.dp))
@@ -395,34 +486,68 @@ private fun SwitchRow(
 
 @Composable
 private fun RadioRow(label: String, selected: Boolean, onSelect: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .selectable(selected = selected, role = Role.RadioButton, interactionSource = null, indication = null, onClick = onSelect),
-        verticalAlignment = Alignment.CenterVertically,
+    ListRow(
+        Modifier.selectable(selected = selected, role = Role.RadioButton, interactionSource = null, indication = null, onClick = onSelect),
     ) {
+        TextMMD(text = label, modifier = Modifier.weight(1f), style = readingStyle())
+        Spacer(Modifier.width(8.dp))
         RadioButtonMMD(selected = selected, onClick = null)
-        Spacer(Modifier.width(10.dp))
-        TextMMD(text = label, style = readingStyle())
     }
 }
 
+/** Language of articles, search and news. */
 @Composable
 fun LanguagesScreen(nav: Nav) {
     val store = LocalStore.current
     Column(Modifier.fillMaxSize()) {
         Header(
-            title = stringResource(R.string.language),
+            title = stringResource(R.string.language_articles),
             subtitle = stringResource(R.string.language_for),
             left = HeaderAction(Glyphs.Back, stringResource(R.string.back)) { nav.back() },
         )
         val state = remember { PagedState() }
-        PagedList(state) {
+        PagedList(state, inset = false) {
+            RadioRow(stringResource(R.string.language_system, languageName(systemArticleLang())), store.settings.lang == null) {
+                store.update { it.copy(lang = null) }
+                nav.back()
+            }
             LANGUAGES.forEach { (code, name) ->
                 RadioRow("$name ($code)", store.settings.lang == code) {
                     store.update { it.copy(lang = code) }
                     nav.back()
                 }
+            }
+        }
+    }
+}
+
+// ---- Downloads --------------------------------------------------------------------------------
+
+@Composable
+fun DownloadsScreen(nav: Nav) {
+    val store = LocalStore.current
+    val downloads = store.downloads
+    val bytes by produceState(0L, downloads.toList()) { value = withContext(Dispatchers.IO) { store.downloadBytes() } }
+    val locale = LocalConfiguration.current.locales[0]
+    Column(Modifier.fillMaxSize()) {
+        Header(
+            title = stringResource(R.string.downloads),
+            subtitle = if (downloads.isEmpty()) stringResource(R.string.downloads_none)
+            else pluralStringResource(R.plurals.downloads_count, downloads.size, downloads.size, bytes / 1_048_576.0),
+            left = HeaderAction(Glyphs.Back, stringResource(R.string.back)) { nav.back() },
+        )
+        val state = remember { PagedState() }
+        PagedList(state) {
+            if (downloads.isEmpty()) Note(stringResource(R.string.downloads_empty))
+            downloads.toList().forEach { download ->
+                val date = DateFormat.getDateInstance(DateFormat.MEDIUM, locale).format(Date(download.time))
+                EntryRow(
+                    title = download.title,
+                    detail = "$date · ${languageName(download.lang)}",
+                    closeDescription = stringResource(R.string.download_remove),
+                    onOpen = { openArticle(store, nav, download.lang, download.title) },
+                    onClose = { store.removeDownload(download.lang, download.title) },
+                )
             }
         }
     }

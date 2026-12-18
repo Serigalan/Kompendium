@@ -1,6 +1,11 @@
 package com.serigalan.kompendium.ui
 
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.res.Configuration
+import android.content.res.Resources
 import androidx.annotation.StringRes
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,6 +28,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -35,6 +41,8 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -64,6 +72,7 @@ import com.serigalan.kompendium.R
 import com.serigalan.kompendium.data.Rich
 import com.serigalan.kompendium.data.Span
 import com.serigalan.kompendium.data.Store
+import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
 
@@ -267,6 +276,24 @@ private fun DrawScope.dashedUnderlines(positions: LinePositions, links: List<Int
     }
 }
 
+/**
+ * Dashed line below the entries of a list, as Mudita's own apps draw it: 1 dp thick, 2 dp
+ * dashes and gaps, in a 2 dp high strip.
+ */
+@Composable
+fun DashedDivider(modifier: Modifier = Modifier) {
+    Canvas(modifier.fillMaxWidth().height(2.dp)) {
+        val y = size.height / 2
+        drawLine(
+            Ink,
+            Offset(0f, y),
+            Offset(size.width, y),
+            strokeWidth = 1.dp.toPx(),
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 2.dp.toPx())),
+        )
+    }
+}
+
 /** Thin black rule below headers and above the tab bar. */
 @Composable
 fun Rule(modifier: Modifier = Modifier, thickness: Dp = 2.dp) {
@@ -292,6 +319,8 @@ fun Header(
     subtitle: String? = null,
     left: HeaderAction? = null,
     right: HeaderAction? = null,
+    /** A further button left of [right]. */
+    extra: HeaderAction? = null,
     onTitle: (() -> Unit)? = null,
 ) {
     Column(Modifier.fillMaxWidth().background(Paper)) {
@@ -333,6 +362,10 @@ fun Header(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+            }
+            if (extra != null) {
+                Spacer(Modifier.width(8.dp))
+                OutlinedHeaderButton(extra)
             }
             when {
                 right == null -> Spacer(Modifier.width(16.dp))
@@ -384,7 +417,7 @@ private fun OutlinedHeaderButton(action: HeaderAction) {
         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
     ) {
         val glyph = @Composable {
-            Icon(action.icon, contentDescription = null, tint = Ink, modifier = Modifier.size(22.dp))
+            Icon(action.icon, contentDescription = null, tint = if (action.enabled) Ink else Faint, modifier = Modifier.size(22.dp))
         }
         val label = action.label
         if (!action.labelFirst || label == null) glyph()
@@ -457,6 +490,43 @@ fun MainTabs(current: Place?, onSelect: (Place) -> Unit) {
             }
         }
     }
+}
+
+/** Square outlined MMD button with a glyph, such as the close button of a list entry. */
+@Composable
+fun OutlinedIconButton(icon: ImageVector, description: String, onClick: () -> Unit) {
+    OutlinedButtonMMD(
+        onClick = onClick,
+        modifier = Modifier
+            .size(44.dp)
+            .semantics(mergeDescendants = true) { contentDescription = description },
+        contentPadding = PaddingValues(0.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = Ink, modifier = Modifier.size(22.dp))
+    }
+}
+
+/**
+ * Shows [content] in the interface language [tag], or in the phone's language for null:
+ * strings are read from resources of that language without restarting the activity.
+ */
+@Composable
+fun AppLanguage(tag: String?, content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val (localContext, localConfiguration) = remember(tag, context, configuration) {
+        if (tag == null) {
+            context to configuration
+        } else {
+            val config = Configuration(configuration).apply { setLocales(android.os.LocaleList(Locale.forLanguageTag(tag))) }
+            val resources = context.createConfigurationContext(config).resources
+            val wrapped: Context = object : ContextWrapper(context) {
+                override fun getResources(): Resources = resources
+            }
+            wrapped to config
+        }
+    }
+    CompositionLocalProvider(LocalContext provides localContext, LocalConfiguration provides localConfiguration, content = content)
 }
 
 /** Full-width outlined MMD button with a label and an optional trailing glyph. */

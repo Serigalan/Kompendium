@@ -18,6 +18,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -216,11 +217,18 @@ private fun ArticleView(
         store.updateSpot(tabId) { if (it.item != a.item || it.char != a.char) it.copy(item = a.item, char = a.char) else it }
     }
 
+    // A downloaded article that was loaded again is saved again, with its new pictures.
+    LaunchedEffect(article.lang, article.title, article.fetched) {
+        val download = store.downloads.firstOrNull { it.lang == article.lang && it.title == article.title }
+        if (download != null && article.fetched > download.time) store.startDownload(article)
+    }
+
     if (chapter == null) {
         Header(
             title = article.displayTitle,
             subtitle = stringResource(R.string.overview),
             left = HeaderAction(Glyphs.Back, stringResource(R.string.back), onClick = onBack),
+            extra = downloadButton(store, article),
             right = if (chapters.isNotEmpty()) chapterButton(0, forward = true) { goChapter(0) } else null,
         )
         ReaderBody(page, onEdge = { forward -> if (forward) goChapter(0) }) {
@@ -268,6 +276,27 @@ private fun ArticleView(
     }
 }
 
+/** Saves the article for reading offline; once saved, the same button removes it again. */
+@Composable
+private fun downloadButton(store: Store, article: Article): HeaderAction {
+    val busy = (article.lang + "|" + article.title) in store.downloading
+    val downloaded = store.isDownloaded(article.lang, article.title)
+    return HeaderAction(
+        icon = if (downloaded) Glyphs.Downloaded else Glyphs.Download,
+        description = stringResource(
+            when {
+                busy -> R.string.download_running
+                downloaded -> R.string.download_remove
+                else -> R.string.download
+            },
+        ),
+        enabled = !busy,
+        outlined = true,
+    ) {
+        if (downloaded) store.removeDownload(article.lang, article.title) else store.startDownload(article)
+    }
+}
+
 /** Outlined header button "← C2" or "C4 →" for the chapter with index [index]. */
 @Composable
 private fun chapterButton(index: Int, forward: Boolean, onClick: () -> Unit) = HeaderAction(
@@ -280,7 +309,8 @@ private fun chapterButton(index: Int, forward: Boolean, onClick: () -> Unit) = H
 
 @Composable
 private fun SourceNote(article: Article, onRefresh: () -> Unit) {
-    val date = if (article.fetched > 0) DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(article.fetched)) else null
+    val locale = LocalConfiguration.current.locales[0]
+    val date = if (article.fetched > 0) DateFormat.getDateInstance(DateFormat.MEDIUM, locale).format(Date(article.fetched)) else null
     Column(Modifier.pagedItem(before = 24.dp)) {
         PageText(
             AnnotatedString(

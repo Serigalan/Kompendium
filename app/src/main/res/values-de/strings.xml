@@ -53,7 +53,7 @@
     <string name="text_size_large">Groß</string>
     <string name="text_size_huge">Sehr groß</string>
     <string name="language">Sprache</string>
-    <string name="language_for">Für Suche und Nachrichten</string>
+    <string name="language_for">Für Artikel, Suche und Nachrichten</string>
     <string name="storage">Speicher</string>
     <string name="clear_cache">Zwischenspeicher leeren</string>
     <string name="clear_cache_size">Zwischenspeicher leeren (%1$.1f MB)</string>
@@ -85,5 +85,19 @@
     <plurals name="tabs_open">
         <item quantity="one">%d offener Artikel</item>
         <item quantity="other">%d offene Artikel</item>
+    </plurals>
+    <string name="controls">Bedienung</string>
+    <string name="downloads">Downloads</string>
+    <string name="downloads_none">Keine heruntergeladenen Artikel</string>
+    <string name="downloads_empty">Lade einen Artikel mit dem Knopf neben dem ersten Kapitel in seiner Übersicht herunter. Heruntergeladene Artikel bleiben samt Bildern ohne Internet lesbar.</string>
+    <string name="download">Artikel herunterladen</string>
+    <string name="download_running">Wird heruntergeladen …</string>
+    <string name="download_remove">Download löschen</string>
+    <string name="language_app">App</string>
+    <string name="language_articles">Artikel</string>
+    <string name="language_system">Systemsprache (%1$s)</string>
+    <plurals name="downloads_count">
+        <item quantity="one">%1$d Artikel · %2$.1f MB</item>
+        <item quantity="other">%1$d Artikel · %2$.1f MB</item>
     </plurals>
 </resources>

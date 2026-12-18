@@ -31,10 +31,15 @@ The screenshots show the German interface with articles from the German Wikipedi
 - **Links** have a dashed underline and open the article in the same tab; "Back" returns to where
   you were.
 - **Tabs** keep chapter and page and stay readable without internet.
+- **Downloads:** the download button next to "C1 →" in an article's overview keeps the article
+  with its pictures on the phone; downloads are listed in the menu, where they can be removed.
+  A downloaded article is refreshed when it is opened again with internet.
 - **Pictures** can be switched on and off; by default they are collapsed and load with "Show picture".
-- **Menu:** pictures, tab bar, volume keys (volume down or up turns forward, off), justified text,
-  hyphenation, text size, Wikipedia language, clearing the cache, about.
-- **Languages:** the interface is in English and German and follows the language of the phone.
+- **Menu** with pages for downloads, pictures, text (justified text, hyphenation, text size),
+  controls (tab bar, volume keys: volume down or up turns forward, or off), language, storage
+  (clearing the cache) and about. Lists, dividers and scrollbar follow Mudita Mindful Design.
+- **Languages:** the interface (English or German) and the Wikipedia of articles, search and news
+  are chosen separately; by default both follow the language of the phone.
 
 ## Building
 

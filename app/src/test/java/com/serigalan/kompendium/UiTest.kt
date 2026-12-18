@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.TextAlign
 import com.serigalan.kompendium.data.PageKeys
 import com.serigalan.kompendium.data.Wiki
+import com.serigalan.kompendium.ui.MenuSection
 import com.serigalan.kompendium.ui.Place
 import com.serigalan.kompendium.ui.Screen
 import java.io.File
@@ -148,7 +149,11 @@ class UiTest {
         ui { activity.nav.tab(Place.SEARCH) }
         ui { activity.nav.tab(Place.MENU) }
         shot("04-menu")
-        // The menu needs more than one page, so it has a page bar.
+        // The menu fits on one page, so it has no page bar; the article languages need more.
+        rule.onAllNodesWithContentDescription(str(R.string.page_next)).assertCountEquals(0)
+        ui { activity.nav.open(Screen.MenuPage(MenuSection.LANGUAGE)) }
+        shot("04-menu-language")
+        ui { activity.nav.open(Screen.Languages) }
         rule.onNodeWithContentDescription(str(R.string.page_next)).assertExists()
 
         openLink("Honigbienen")
@@ -248,6 +253,42 @@ class UiTest {
             assertEquals(Hyphens.None, it.hyphens)
         }
         shot("13-ragged")
+    }
+
+    @Test fun languagesFollowThePhone() {
+        val store = activity.store
+        assertEquals(null, store.settings.lang)
+        assertEquals("de", store.settings.articleLang)
+        assertEquals(null, store.settings.appLang)
+        ui { activity.nav.tab(Place.MENU) }
+        waitForText("Menü")
+
+        // The interface switches language at once, without restarting.
+        ui { store.update { it.copy(appLang = "en") } }
+        waitForText("Downloads")
+        assertTrue(rule.onAllNodesWithText("Menu").fetchSemanticsNodes().isNotEmpty())
+        assertTrue(rule.onAllNodesWithText("Menü").fetchSemanticsNodes().isEmpty())
+        shot("15-menu-english")
+    }
+
+    @Test fun articlesCanBeDownloaded() {
+        val store = activity.store
+        openLink("Honigbienen")
+        rule.onNodeWithContentDescription(str(R.string.download)).performClick()
+        settle() // the download resumes on the main looper, which only runs while the rule idles it
+        rule.waitUntil(10_000) { store.isDownloaded("de", "Honigbienen") }
+        settle()
+        rule.onNodeWithContentDescription(str(R.string.download_remove)).assertExists()
+        assertTrue(store.downloads.first().pictures.isNotEmpty())
+
+        ui { activity.nav.tab(Place.MENU) }
+        ui { activity.nav.open(Screen.Downloads) }
+        waitForText("Honigbienen")
+        shot("14-downloads")
+        rule.onNodeWithContentDescription(str(R.string.download_remove)).performClick()
+        settle()
+        assertTrue(store.downloads.isEmpty())
+        waitForText(str(R.string.downloads_none))
     }
 
     @Test fun imagesCanBeExpandedAndTabBarHidden() {

@@ -16,6 +16,7 @@ import com.mudita.mmd.ThemeMMD
 import com.serigalan.kompendium.data.PageKeys
 import com.serigalan.kompendium.data.Parser
 import com.serigalan.kompendium.ui.App
+import com.serigalan.kompendium.ui.AppLanguage
 import com.serigalan.kompendium.ui.KeyTurns
 import com.serigalan.kompendium.ui.Nav
 import com.serigalan.kompendium.ui.Place
@@ -35,8 +36,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         volumeControlStream = AudioManager.STREAM_MUSIC
         setContent {
-            ThemeMMD {
-                App(store, nav, onScreen = { if (it != Screen.Search) holdKeys() })
+            AppLanguage(store.settings.appLang) {
+                ThemeMMD {
+                    App(store, nav, onScreen = { if (it != Screen.Search) holdKeys() })
+                }
             }
         }
         // Like the Bible app: an invisible focusable view keeps key events away from the
