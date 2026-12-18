@@ -28,8 +28,10 @@ mit Titel, Zusammenfassung und den Kapiteln als Knöpfe, dann Kapitel für Kapit
 - **Tabs** behalten Kapitel und Seite und sind ohne Internet lesbar.
 - **Bilder** lassen sich ein- und ausschalten; standardmäßig sind sie eingeklappt und werden mit
   „Bild anzeigen“ geladen.
+- **Satz:** Der Artikeltext steht im Blocksatz und wird nach den Regeln der Artikelsprache getrennt;
+  beides lässt sich im Menü einzeln abschalten.
 - **Menü:** Bilder, Reiterleiste, Lautstärketasten (leiser oder lauter blättert weiter, aus),
-  Schriftgröße, Sprache der Wikipedia, Zwischenspeicher leeren, Über.
+  Blocksatz, Silbentrennung, Schriftgröße, Sprache der Wikipedia, Zwischenspeicher leeren, Über.
 
 ## Bauen
 

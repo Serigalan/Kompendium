@@ -34,6 +34,10 @@ data class Settings(
     val tabBar: Boolean = true,
     val pageKeys: PageKeys = PageKeys.DOWN_FORWARD,
     val textSize: TextSize = TextSize.NORMAL,
+    /** Article text set flush on both sides. */
+    val justify: Boolean = true,
+    /** Article text hyphenated with the patterns of the article's language. */
+    val hyphenate: Boolean = true,
     val lang: String = "de",
 )
 

@@ -336,6 +336,10 @@ fun MenuScreen(nav: Nav) {
                 RadioRow(keys.label, settings.pageKeys == keys) { store.update { it.copy(pageKeys = keys) } }
             }
 
+            ListHeading("Text")
+            SwitchRow("Blocksatz", settings.justify) { on -> store.update { it.copy(justify = on) } }
+            SwitchRow("Silbentrennung", settings.hyphenate) { on -> store.update { it.copy(hyphenate = on) } }
+
             ListHeading("Schriftgröße")
             TextSize.entries.forEach { size ->
                 RadioRow(size.label, settings.textSize == size) { store.update { it.copy(textSize = size) } }

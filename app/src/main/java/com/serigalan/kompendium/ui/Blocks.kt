@@ -69,7 +69,7 @@ private fun Paragraph(block: Block.Para, onLink: (String) -> Unit) {
     when (block.style) {
         Block.Style.QUOTE -> PageText(
             text = text,
-            style = readingStyle().copy(fontStyle = FontStyle.Italic),
+            style = readingStyle().copy(fontStyle = FontStyle.Italic).typeset(),
             modifier = Modifier
                 .drawBehind { drawRect(Ink, topLeft = Offset(indent.toPx(), 0f), size = Size(3.dp.toPx(), size.height)) }
                 .padding(start = indent + 14.dp),
@@ -77,7 +77,7 @@ private fun Paragraph(block: Block.Para, onLink: (String) -> Unit) {
         )
         Block.Style.NOTE -> PageText(
             text = text,
-            style = smallStyle().copy(fontStyle = FontStyle.Italic),
+            style = smallStyle().copy(fontStyle = FontStyle.Italic).typeset(),
             modifier = Modifier.padding(start = indent),
             onLink = onLink,
         )
@@ -95,7 +95,7 @@ private fun Paragraph(block: Block.Para, onLink: (String) -> Unit) {
         )
         Block.Style.NORMAL -> PageText(
             text = text,
-            style = readingStyle(),
+            style = readingStyle().typeset(),
             modifier = Modifier.padding(start = indent),
             onLink = onLink,
         )
@@ -117,7 +117,7 @@ private fun ListItem(block: Block.Item, onLink: (String) -> Unit) {
             style = style,
             modifier = Modifier.width(if (block.marker.length > 2) 34.dp else 22.dp),
         )
-        PageText(text = text, style = style, onLink = onLink, source = source, paged = false)
+        PageText(text = text, style = style.typeset(), onLink = onLink, source = source, paged = false)
     }
 }
 

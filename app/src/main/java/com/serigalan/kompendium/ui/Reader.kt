@@ -122,13 +122,15 @@ fun ReadScreen(nav: Nav, tabId: Long) {
                     WideButton("Erneut versuchen", trailing = null, modifier = Modifier.pagedItem(before = 16.dp)) { refreshes++ }
                 }
             }
-            is Load.Ready -> ArticleView(
-                store = store,
-                tab = tab,
-                article = state.article,
-                onBack = ::back,
-                onRefresh = { refreshes++ },
-            )
+            is Load.Ready -> CompositionLocalProvider(LocalTextLang provides state.article.lang) {
+                ArticleView(
+                    store = store,
+                    tab = tab,
+                    article = state.article,
+                    onBack = ::back,
+                    onRefresh = { refreshes++ },
+                )
+            }
         }
     }
 }

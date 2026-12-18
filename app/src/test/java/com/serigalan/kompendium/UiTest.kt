@@ -4,20 +4,12 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.view.KeyEvent
-import com.serigalan.kompendium.data.PageKeys
-import com.serigalan.kompendium.data.Wiki
-import com.serigalan.kompendium.ui.Place
-import com.serigalan.kompendium.ui.Screen
-import okhttp3.Interceptor
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Protocol
-import okhttp3.Response
-import okhttp3.ResponseBody.Companion.toResponseBody
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -26,16 +18,29 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
-import androidx.compose.ui.test.onAllNodesWithText
-import org.junit.Rule
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.TextAlign
+import com.serigalan.kompendium.data.PageKeys
+import com.serigalan.kompendium.data.Wiki
+import com.serigalan.kompendium.ui.Place
+import com.serigalan.kompendium.ui.Screen
+import java.io.File
+import okhttp3.Interceptor
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
 
 /** Answers like Wikipedia from the test fixtures; pictures are not available. */
 class FakeWikipedia : Interceptor {
@@ -206,6 +211,34 @@ class UiTest {
         rule.onRoot().performTouchInput { swipeRight(startX = centerX - 150f, endX = centerX + 150f) }
         settle()
         assertEquals(0, store.tab(id)!!.spot.item)
+    }
+
+    /** Layout of the text that contains [text]. */
+    private fun layoutOf(text: String): TextLayoutResult {
+        val node = rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().first()
+        val results = mutableListOf<TextLayoutResult>()
+        node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
+        return results.first()
+    }
+
+    private fun styleOf(text: String): TextStyle = layoutOf(text).layoutInput.style
+
+    @Test fun justifiedAndHyphenatedTextCanBeSwitchedOff() {
+        val store = activity.store
+        assertTrue(store.settings.justify && store.settings.hyphenate)
+        openLink("Honigbienen")
+        val lead = "Gattung aus der Familie"
+        styleOf(lead).let {
+            assertEquals(TextAlign.Justify, it.textAlign)
+            assertEquals(Hyphens.Auto, it.hyphens)
+            assertEquals("de", it.localeList?.first()?.language)
+        }
+        ui { store.update { it.copy(justify = false, hyphenate = false) } }
+        styleOf(lead).let {
+            assertEquals(TextAlign.Start, it.textAlign)
+            assertEquals(Hyphens.None, it.hyphens)
+        }
+        shot("13-flattersatz")
     }
 
     @Test fun imagesCanBeExpandedAndTabBarHidden() {
