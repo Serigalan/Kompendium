@@ -10,20 +10,21 @@ mit Titel, Zusammenfassung und den Kapiteln als Knöpfe, dann Kapitel für Kapit
 
 ## Funktionen
 
-- **Vier Reiter:** Home, Suche, Tabs, Menü. Die Reiterleiste ist standardmäßig immer sichtbar, auch beim
-  Lesen; im Menü lässt sie sich auf die vier Hauptseiten beschränken.
+- **Vier Reiter:** Home, Suche, Tabs, Menü als schlichte Textzeile am unteren Rand. Sie ist standardmäßig
+  immer sichtbar, auch beim Lesen; im Menü lässt sie sich auf die vier Hauptseiten beschränken.
 - **Home:** Knopf zur Suche und die ersten drei Meldungen aus „In den Nachrichten“ der Wikipedia-Hauptseite.
   Eine Meldung zeigt ihre Artikel als Knöpfe.
 - **Artikel:** Übersicht mit Titel, Bild, der ganzen Einleitung und den Abschnitten als Knöpfe im
   Mudita Mindful Design. Literatur, Weblinks und Einzelnachweise stehen getrennt als „Anhang“.
   Die Infobox wird zum Kapitel „Steckbrief“.
-- **Kapitel wie im E-Book:** oben ‹ und › für das vorige und nächste Kapitel, die Kopfzeile zeigt
-  Kapitel und Seite. Tippen auf den Titel führt zur Übersicht.
+- **Kapitel wie im E-Book:** Die Kopfzeile nennt Nummer und Namen des Kapitels, die umrandeten Knöpfe
+  „← K1“ und „K3 →“ führen zum vorigen und nächsten Kapitel; im ersten Kapitel führt der linke Knopf
+  zur Übersicht. Tippen auf den Titel führt ebenfalls zur Übersicht. Die Seitenzahl steht unten.
 - **Blättern wie in der Bibel-App für das Kompakt:** Der Text wird an Zeilengrenzen in Seiten geteilt,
   eine Überschrift steht nie allein am Seitenende. Umgeblättert wird durch Wischen (nach links oder oben
   vor, nach rechts oder unten zurück) oder mit den Lautstärketasten. Am Ende einer Seite geht es ins
   nächste Kapitel, zurück landet man am Ende des vorigen.
-- **Links** im Text öffnen den Artikel im selben Tab; „Zurück“ führt zur vorigen Stelle.
+- **Links** sind gestrichelt unterstrichen und öffnen den Artikel im selben Tab; „Zurück“ führt zur vorigen Stelle.
 - **Tabs** behalten Kapitel und Seite und sind ohne Internet lesbar.
 - **Bilder** lassen sich ein- und ausschalten; standardmäßig sind sie eingeklappt und werden mit
   „Bild anzeigen“ geladen.

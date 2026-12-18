@@ -1,7 +1,16 @@
 package com.serigalan.kompendium.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
+import kotlin.math.max
+import kotlin.math.min
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -38,7 +47,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
@@ -102,17 +110,15 @@ fun Rich.toAnnotated(): AnnotatedString = buildAnnotatedString {
             Span.Kind.ITALIC -> addStyle(SpanStyle(fontStyle = FontStyle.Italic), s.start, s.end)
             Span.Kind.SUP -> addStyle(SpanStyle(baselineShift = BaselineShift.Superscript, fontSize = 0.7.em), s.start, s.end)
             Span.Kind.SUB -> addStyle(SpanStyle(baselineShift = BaselineShift.Subscript, fontSize = 0.7.em), s.start, s.end)
-            Span.Kind.LINK -> {
-                addStyle(SpanStyle(textDecoration = TextDecoration.Underline), s.start, s.end)
-                addStringAnnotation(LINK, s.target ?: continue, s.start, s.end)
-            }
+            Span.Kind.LINK -> addStringAnnotation(LINK, s.target ?: continue, s.start, s.end)
         }
     }
 }
 
 /**
- * A paged text child. Its lines are reported to [Paged]; a tap on an underlined link calls
- * [onLink] with the article title. The text must be the top of its child.
+ * A paged text child. Its lines are reported to [Paged]; links are underlined with a dashed
+ * line and a tap on one calls [onLink] with the article title. The text must be the top of
+ * its child.
  */
 @Composable
 fun PageText(
@@ -125,7 +131,9 @@ fun PageText(
     source: LineSource = remember { LineSource() },
     paged: Boolean = true,
 ) {
-    val hasLinks = onLink != null && text.getStringAnnotations(LINK, 0, text.length).isNotEmpty()
+    val links = remember(text) { text.getStringAnnotations(LINK, 0, text.length).map { it.start until it.end } }
+    val hasLinks = onLink != null && links.isNotEmpty()
+    val dashes = if (links.isNotEmpty()) Modifier.drawBehind { dashedUnderlines(source.layout, links) } else Modifier
     val tap = if (hasLinks) {
         Modifier.pointerInput(text) {
             detectTapGestures { pos ->
@@ -141,10 +149,34 @@ fun PageText(
     } else Modifier
     BasicText(
         text = text,
-        modifier = (if (paged) modifier.pagedItem(source, heading, before) else modifier).then(tap),
+        modifier = (if (paged) modifier.pagedItem(source, heading, before) else modifier).then(dashes).then(tap),
         style = style,
         onTextLayout = { source.layout = it },
     )
+}
+
+/** Dashed line under each link, split where the link wraps to the next line. */
+private fun DrawScope.dashedUnderlines(layout: TextLayoutResult?, links: List<IntRange>) {
+    if (layout == null) return
+    val stroke = 1.3.dp.toPx()
+    val effect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 2.5.dp.toPx()))
+    val below = 2.5.dp.toPx()
+    val length = layout.layoutInput.text.length
+    for (range in links) {
+        if (range.isEmpty() || range.last >= length) continue
+        val firstLine = layout.getLineForOffset(range.first)
+        val lastLine = layout.getLineForOffset(range.last)
+        for (line in firstLine..lastLine) {
+            val lineEnd = layout.getLineEnd(line, visibleEnd = true)
+            val start = max(range.first, layout.getLineStart(line))
+            val end = min(range.last + 1, lineEnd)
+            if (end <= start) continue
+            val x1 = layout.getHorizontalPosition(start, usePrimaryDirection = true)
+            val x2 = if (end >= lineEnd) layout.getLineRight(line) else layout.getHorizontalPosition(end, usePrimaryDirection = true)
+            val y = layout.getLineBaseline(line) + below
+            drawLine(Ink, Offset(min(x1, x2), y), Offset(max(x1, x2), y), stroke, pathEffect = effect)
+        }
+    }
 }
 
 /** Thin black rule below headers and above the tab bar. */
@@ -157,6 +189,11 @@ class HeaderAction(
     val icon: ImageVector,
     val description: String,
     val enabled: Boolean = true,
+    /** Short text next to the icon, e.g. "K3"; makes it an outlined button. */
+    val label: String? = null,
+    /** Text before the icon (for forward buttons: "K3 →"). */
+    val labelFirst: Boolean = false,
+    val outlined: Boolean = label != null,
     val onClick: () -> Unit,
 )
 
@@ -174,7 +211,15 @@ fun Header(
             modifier = Modifier.fillMaxWidth().height(58.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (left != null) HeaderButton(left) else Spacer(Modifier.width(16.dp))
+            when {
+                left == null -> Spacer(Modifier.width(16.dp))
+                left.outlined -> {
+                    Spacer(Modifier.width(10.dp))
+                    OutlinedHeaderButton(left)
+                    Spacer(Modifier.width(10.dp))
+                }
+                else -> HeaderButton(left)
+            }
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -201,7 +246,15 @@ fun Header(
                     )
                 }
             }
-            if (right != null) HeaderButton(right) else Spacer(Modifier.width(16.dp))
+            when {
+                right == null -> Spacer(Modifier.width(16.dp))
+                right.outlined -> {
+                    Spacer(Modifier.width(10.dp))
+                    OutlinedHeaderButton(right)
+                    Spacer(Modifier.width(10.dp))
+                }
+                else -> HeaderButton(right)
+            }
         }
         Rule()
     }
@@ -231,25 +284,61 @@ private fun HeaderButton(action: HeaderAction) {
     }
 }
 
-enum class Place(val label: String, val icon: ImageVector) {
-    HOME("Home", Glyphs.Home),
-    SEARCH("Suche", Glyphs.Search),
-    TABS("Tabs", Glyphs.Tabs),
-    MENU("Menü", Glyphs.Menu),
+/** Outlined MMD button in the header: chapter arrows like "← K1" and "K3 →". */
+@Composable
+private fun OutlinedHeaderButton(action: HeaderAction) {
+    OutlinedButtonMMD(
+        onClick = action.onClick,
+        enabled = action.enabled,
+        modifier = Modifier
+            .height(40.dp)
+            .semantics(mergeDescendants = true) { contentDescription = action.description },
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+    ) {
+        val glyph = @Composable {
+            Icon(action.icon, contentDescription = null, tint = Ink, modifier = Modifier.size(22.dp))
+        }
+        val label = action.label
+        if (!action.labelFirst || label == null) glyph()
+        if (label != null) {
+            if (!action.labelFirst) Spacer(Modifier.width(4.dp))
+            TextMMD(
+                text = label,
+                style = MaterialTheme.typography.labelLarge.copy(fontSize = 17.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold),
+                maxLines = 1,
+            )
+            if (action.labelFirst) {
+                Spacer(Modifier.width(4.dp))
+                glyph()
+            }
+        }
+    }
 }
 
-/** Bottom tab bar, drawn like the one of the Bible app: filled box for the current place. */
+enum class Place(val label: String) {
+    HOME("Home"),
+    SEARCH("Suche"),
+    TABS("Tabs"),
+    MENU("Menü"),
+}
+
+/** Bottom tab bar: one line of text, the current place in white on black. */
 @Composable
 fun MainTabs(current: Place?, onSelect: (Place) -> Unit) {
     Column(Modifier.fillMaxWidth().background(Paper)) {
         Rule()
-        Row(Modifier.fillMaxWidth().height(70.dp).padding(horizontal = 8.dp)) {
+        Row(
+            Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 6.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Place.entries.forEach { place ->
                 val selected = place == current
-                Column(
+                Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
+                        .padding(horizontal = 3.dp)
+                        .then(if (selected) Modifier.background(Ink, RoundedCornerShape(8.dp)) else Modifier)
                         .selectable(
                             selected = selected,
                             interactionSource = null,
@@ -257,27 +346,15 @@ fun MainTabs(current: Place?, onSelect: (Place) -> Unit) {
                             role = Role.Tab,
                             onClick = { onSelect(place) },
                         ),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .padding(top = 7.dp)
-                            .size(40.dp)
-                            .then(
-                                if (selected) Modifier.background(Ink, RoundedCornerShape(12.dp))
-                                else Modifier.border(2.25.dp, Ink, RoundedCornerShape(12.dp)),
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(place.icon, contentDescription = null, tint = if (selected) Paper else Ink, modifier = Modifier.size(24.dp))
-                    }
                     TextMMD(
                         text = place.label,
-                        modifier = Modifier.padding(top = 2.dp),
                         style = MaterialTheme.typography.titleMedium.copy(
-                            fontSize = 15.sp,
-                            lineHeight = 18.sp,
+                            fontSize = 17.sp,
+                            lineHeight = 20.sp,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                            color = if (selected) Paper else Ink,
                         ),
                         maxLines = 1,
                     )

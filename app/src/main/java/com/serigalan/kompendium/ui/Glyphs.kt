@@ -11,32 +11,28 @@ import androidx.compose.ui.unit.dp
 
 /** Line icons drawn for black and white: no fills, 2 px strokes on a 24 px grid. */
 object Glyphs {
-    val Home = glyph {
-        moveTo(3.5f, 11.5f); lineTo(12f, 4f); lineTo(20.5f, 11.5f)
-        moveTo(6f, 9.5f); lineTo(6f, 20f); lineTo(18f, 20f); lineTo(18f, 9.5f)
-        moveTo(10f, 20f); lineTo(10f, 14.5f); lineTo(14f, 14.5f); lineTo(14f, 20f)
-    }
     val Search = glyph {
         moveTo(4f, 10.5f)
         arcToRelative(6.5f, 6.5f, 0f, true, true, 13f, 0f)
         arcToRelative(6.5f, 6.5f, 0f, true, true, -13f, 0f)
         moveTo(15.3f, 15.3f); lineTo(20.5f, 20.5f)
     }
-    val Tabs = glyph {
-        moveTo(8f, 7f); lineTo(8f, 4f); lineTo(20f, 4f); lineTo(20f, 16f); lineTo(17f, 16f)
-        moveTo(4f, 8f); lineTo(16f, 8f); lineTo(16f, 20f); lineTo(4f, 20f); close()
-    }
-    val Menu = glyph {
-        moveTo(4f, 6.5f); lineTo(20f, 6.5f)
-        moveTo(4f, 12f); lineTo(20f, 12f)
-        moveTo(4f, 17.5f); lineTo(20f, 17.5f)
-    }
     val Back = glyph {
         moveTo(20f, 12f); lineTo(4.5f, 12f)
         moveTo(10.5f, 6f); lineTo(4.5f, 12f); lineTo(10.5f, 18f)
     }
-    val Previous = glyph {
-        moveTo(15f, 5f); lineTo(8f, 12f); lineTo(15f, 19f)
+    val Forward = glyph {
+        moveTo(4f, 12f); lineTo(19.5f, 12f)
+        moveTo(13.5f, 6f); lineTo(19.5f, 12f); lineTo(13.5f, 18f)
+    }
+    /** Table of contents: the article overview. */
+    val Overview = glyph {
+        moveTo(4.5f, 6.5f); lineTo(4.6f, 6.5f)
+        moveTo(4.5f, 12f); lineTo(4.6f, 12f)
+        moveTo(4.5f, 17.5f); lineTo(4.6f, 17.5f)
+        moveTo(9f, 6.5f); lineTo(20f, 6.5f)
+        moveTo(9f, 12f); lineTo(20f, 12f)
+        moveTo(9f, 17.5f); lineTo(20f, 17.5f)
     }
     val Next = glyph {
         moveTo(9f, 5f); lineTo(16f, 12f); lineTo(9f, 19f)

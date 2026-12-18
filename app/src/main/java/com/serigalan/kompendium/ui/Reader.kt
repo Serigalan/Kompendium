@@ -4,6 +4,12 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
+import com.mudita.mmd.components.text.TextMMD
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -206,9 +212,9 @@ private fun ArticleView(
     if (chapter == null) {
         Header(
             title = article.displayTitle,
-            subtitle = "Übersicht · Seite ${page.page + 1}/${page.count}",
+            subtitle = "Übersicht",
             left = HeaderAction(Glyphs.Back, "Zurück", onClick = onBack),
-            right = HeaderAction(Glyphs.Next, "Erstes Kapitel", enabled = chapters.isNotEmpty()) { goChapter(0) },
+            right = if (chapters.isNotEmpty()) chapterButton(0, forward = true) { goChapter(0) } else null,
         )
         ReaderBody(page, onEdge = { forward -> if (forward) goChapter(0) }) {
             startItems(article).forEach { item ->
@@ -230,13 +236,13 @@ private fun ArticleView(
         val current = chapters[chapter]
         Header(
             title = article.displayTitle,
-            subtitle = "Kapitel ${chapter + 1}/${chapters.size} · Seite ${page.page + 1}/${page.count}",
-            left = HeaderAction(Glyphs.Previous, if (chapter == 0) "Übersicht" else "Vorheriges Kapitel") {
-                if (chapter == 0) toStart(0) else goChapter(chapter - 1)
+            subtitle = "Kapitel ${chapter + 1}: ${current.title}",
+            left = if (chapter == 0) {
+                HeaderAction(Glyphs.Overview, "Übersicht", outlined = true) { toStart(0) }
+            } else {
+                chapterButton(chapter - 1, forward = false) { goChapter(chapter - 1) }
             },
-            right = HeaderAction(Glyphs.Next, "Nächstes Kapitel", enabled = chapter < chapters.lastIndex) {
-                goChapter(chapter + 1)
-            },
+            right = if (chapter < chapters.lastIndex) chapterButton(chapter + 1, forward = true) { goChapter(chapter + 1) } else null,
             onTitle = { toStart(chapter) },
         )
         ReaderBody(
@@ -255,6 +261,15 @@ private fun ArticleView(
     }
 }
 
+/** Outlined header button "← K2" or "K4 →" for the chapter with index [index]. */
+private fun chapterButton(index: Int, forward: Boolean, onClick: () -> Unit) = HeaderAction(
+    icon = if (forward) Glyphs.Forward else Glyphs.Back,
+    description = if (forward) "Weiter zu Kapitel ${index + 1}" else "Zurück zu Kapitel ${index + 1}",
+    label = "K${index + 1}",
+    labelFirst = forward,
+    onClick = onClick,
+)
+
 @Composable
 private fun SourceNote(article: Article, onRefresh: () -> Unit) {
     val date = if (article.fetched > 0) DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(article.fetched)) else null
@@ -271,18 +286,30 @@ private fun SourceNote(article: Article, onRefresh: () -> Unit) {
     }
 }
 
-/** The reading area: paged text, swipes and page keys; past either end [onEdge] is called. */
+/**
+ * The reading area: paged text, swipes and page keys, the page number below the text;
+ * past either end [onEdge] is called.
+ */
 @Composable
 private fun ReaderBody(state: PagedState, onEdge: (forward: Boolean) -> Unit, content: @Composable () -> Unit) {
     val turn: (Boolean) -> Unit = { forward -> if (!state.turn(forward)) onEdge(forward) }
     KeyTurnTarget(turn)
-    BoxWithConstraints(
-        Modifier
-            .fillMaxSize()
-            .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 8.dp),
-    ) {
-        CompositionLocalProvider(LocalPageSize provides DpSize(maxWidth, maxHeight)) {
-            Paged(state, Modifier.fillMaxSize(), onTurn = turn, content = content)
+    Column(Modifier.fillMaxSize()) {
+        BoxWithConstraints(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 4.dp),
+        ) {
+            CompositionLocalProvider(LocalPageSize provides DpSize(maxWidth, maxHeight)) {
+                Paged(state, Modifier.fillMaxSize(), onTurn = turn, content = content)
+            }
         }
+        TextMMD(
+            text = "Seite ${state.page + 1} von ${state.count}",
+            modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+            style = MaterialTheme.typography.labelMedium.copy(fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Normal),
+            textAlign = TextAlign.Center,
+        )
     }
 }
