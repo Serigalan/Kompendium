@@ -6,9 +6,11 @@ import android.net.Uri
 import android.view.KeyEvent
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -146,12 +148,16 @@ class UiTest {
         ui { activity.nav.tab(Place.SEARCH) }
         ui { activity.nav.tab(Place.MENU) }
         shot("04-menu")
+        // The menu needs more than one page, so it has a page bar.
+        rule.onNodeWithContentDescription(str(R.string.page_next)).assertExists()
 
         openLink("Honigbienen")
         shot("05-article-start")
 
         ui { activity.nav.tab(Place.TABS) }
         shot("06-tabs")
+        // One tab fits on one page: no page bar.
+        rule.onAllNodesWithContentDescription(str(R.string.page_next)).assertCountEquals(0)
     }
 
     @Test fun search() {

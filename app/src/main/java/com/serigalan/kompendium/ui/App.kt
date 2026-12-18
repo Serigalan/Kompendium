@@ -144,17 +144,20 @@ fun PagedList(
     content: @Composable () -> Unit,
 ) {
     KeyTurnTarget { state.turn(it) }
+    // The page bar only shows when there is more than one page; until then the list has the
+    // whole width. A wider list never needs more pages, so this cannot flip back and forth.
+    val pages = state.count > 1
     Row(modifier.fillMaxSize()) {
         BoxWithConstraints(
             Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .padding(start = 16.dp, top = 14.dp, bottom = 10.dp, end = 4.dp),
+                .padding(start = 16.dp, top = 14.dp, bottom = 10.dp, end = if (pages) 4.dp else 16.dp),
         ) {
             CompositionLocalProvider(LocalPageSize provides DpSize(maxWidth, maxHeight)) {
                 Paged(state, Modifier.fillMaxSize(), content = content)
             }
         }
-        PageBar(state)
+        if (pages) PageBar(state)
     }
 }
