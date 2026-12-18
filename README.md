@@ -10,8 +10,8 @@ mit Titel, Zusammenfassung und den Kapiteln als Knöpfe, dann Kapitel für Kapit
 
 ## Funktionen
 
-- **Vier Reiter:** Home, Suche, Tabs, Menü als schlichte Textzeile am unteren Rand. Sie ist standardmäßig
-  immer sichtbar, auch beim Lesen; im Menü lässt sie sich auf die vier Hauptseiten beschränken.
+- **Vier Reiter:** Home, Suche, Tabs, Menü. Die Reiterleiste ist standardmäßig immer sichtbar, auch beim
+  Lesen; im Menü lässt sie sich auf die vier Hauptseiten beschränken.
 - **Home:** Knopf zur Suche und die ersten drei Meldungen aus „In den Nachrichten“ der Wikipedia-Hauptseite.
   Eine Meldung zeigt ihre Artikel als Knöpfe.
 - **Artikel:** Übersicht mit Titel, Bild, der ganzen Einleitung und den Abschnitten als Knöpfe im

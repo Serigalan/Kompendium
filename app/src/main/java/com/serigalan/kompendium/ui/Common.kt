@@ -1,6 +1,7 @@
 package com.serigalan.kompendium.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -315,30 +316,25 @@ private fun OutlinedHeaderButton(action: HeaderAction) {
     }
 }
 
-enum class Place(val label: String) {
-    HOME("Home"),
-    SEARCH("Suche"),
-    TABS("Tabs"),
-    MENU("Menü"),
+enum class Place(val label: String, val icon: ImageVector) {
+    HOME("Home", Glyphs.Home),
+    SEARCH("Suche", Glyphs.Search),
+    TABS("Tabs", Glyphs.Tabs),
+    MENU("Menü", Glyphs.Menu),
 }
 
-/** Bottom tab bar: one line of text, the current place in white on black. */
+/** Bottom tab bar, drawn like the one of the Bible app: filled box for the current place. */
 @Composable
 fun MainTabs(current: Place?, onSelect: (Place) -> Unit) {
     Column(Modifier.fillMaxWidth().background(Paper)) {
         Rule()
-        Row(
-            Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 6.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Row(Modifier.fillMaxWidth().height(70.dp).padding(horizontal = 8.dp)) {
             Place.entries.forEach { place ->
                 val selected = place == current
-                Box(
+                Column(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .padding(horizontal = 3.dp)
-                        .then(if (selected) Modifier.background(Ink, RoundedCornerShape(8.dp)) else Modifier)
                         .selectable(
                             selected = selected,
                             interactionSource = null,
@@ -346,15 +342,27 @@ fun MainTabs(current: Place?, onSelect: (Place) -> Unit) {
                             role = Role.Tab,
                             onClick = { onSelect(place) },
                         ),
-                    contentAlignment = Alignment.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 7.dp)
+                            .size(40.dp)
+                            .then(
+                                if (selected) Modifier.background(Ink, RoundedCornerShape(12.dp))
+                                else Modifier.border(2.25.dp, Ink, RoundedCornerShape(12.dp)),
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(place.icon, contentDescription = null, tint = if (selected) Paper else Ink, modifier = Modifier.size(24.dp))
+                    }
                     TextMMD(
                         text = place.label,
+                        modifier = Modifier.padding(top = 2.dp),
                         style = MaterialTheme.typography.titleMedium.copy(
-                            fontSize = 17.sp,
-                            lineHeight = 20.sp,
+                            fontSize = 15.sp,
+                            lineHeight = 18.sp,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                            color = if (selected) Paper else Ink,
                         ),
                         maxLines = 1,
                     )

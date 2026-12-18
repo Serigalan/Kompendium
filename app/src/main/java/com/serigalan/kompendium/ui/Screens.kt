@@ -324,17 +324,12 @@ fun MenuScreen(nav: Nav) {
             SwitchRow("Bilder anzeigen", settings.images) { on -> store.update { it.copy(images = on) } }
             SwitchRow(
                 label = "Bilder eingeklappt",
-                detail = "Bilder erst nach Tippen auf »Bild anzeigen« laden",
                 checked = settings.imagesCollapsed,
                 enabled = settings.images,
             ) { on -> store.update { it.copy(imagesCollapsed = on) } }
 
             ListHeading("Reiterleiste")
-            SwitchRow(
-                label = "Immer sichtbar",
-                detail = "Auch beim Lesen eines Artikels",
-                checked = settings.tabBar,
-            ) { on -> store.update { it.copy(tabBar = on) } }
+            SwitchRow("Immer sichtbar", settings.tabBar) { on -> store.update { it.copy(tabBar = on) } }
 
             ListHeading("Blättern mit Lautstärketasten")
             PageKeys.entries.forEach { keys ->
@@ -347,15 +342,14 @@ fun MenuScreen(nav: Nav) {
             }
 
             ListHeading("Sprache")
-            WideButton(label = languageName(settings.lang), detail = "${settings.lang}.wikipedia.org") {
+            WideButton(label = languageName(settings.lang)) {
                 nav.open(Screen.Languages)
             }
 
             ListHeading("Speicher")
             WideButton(
-                label = "Zwischenspeicher leeren",
-                detail = if (cacheBytes < 0) "Wird berechnet …"
-                else "%.1f MB · Artikel in offenen Tabs bleiben erhalten".format(cacheBytes / 1_048_576.0),
+                label = if (cacheBytes < 0) "Zwischenspeicher leeren"
+                else "Zwischenspeicher leeren (%.1f MB)".format(cacheBytes / 1_048_576.0),
                 trailing = null,
             ) {
                 store.clearCache()
@@ -371,7 +365,6 @@ fun MenuScreen(nav: Nav) {
 private fun SwitchRow(
     label: String,
     checked: Boolean,
-    detail: String? = null,
     enabled: Boolean = true,
     onChange: (Boolean) -> Unit,
 ) {
@@ -388,10 +381,7 @@ private fun SwitchRow(
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
-            TextMMD(text = label, style = readingStyle().copy(color = if (enabled) Ink else Faint))
-            if (detail != null) TextMMD(text = detail, style = smallStyle().copy(color = Faint))
-        }
+        TextMMD(text = label, modifier = Modifier.weight(1f), style = readingStyle().copy(color = if (enabled) Ink else Faint))
         Spacer(Modifier.width(8.dp))
         SwitchMMD(checked = checked, onCheckedChange = null, enabled = enabled)
     }
