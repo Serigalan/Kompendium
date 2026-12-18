@@ -1,66 +1,69 @@
 # Kompendium
 
-Ein Wikipedia-Leser für das [Mudita Kompakt](https://mudita.com/products/phones/mudita-kompakt/):
-schwarz-weiß, ruhig und zum Umblättern gemacht. Artikel werden wie ein E-Book gelesen: eine Übersicht
-mit Titel, Zusammenfassung und den Kapiteln als Knöpfe, dann Kapitel für Kapitel, Seite für Seite.
+A Wikipedia reader for the [Mudita Kompakt](https://mudita.com/products/phones/mudita-kompakt/):
+black and white, calm, and made for turning pages. Articles are read like an e-book: an overview
+with the title, the summary and the chapters as buttons, then chapter by chapter, page by page.
 
-| Home | Artikel | Kapitel | Menü |
+| Home | Article | Chapter | Menu |
 |---|---|---|---|
-| ![Home](docs/screenshots/01-home.png) | ![Artikel](docs/screenshots/05-artikel-start.png) | ![Kapitel](docs/screenshots/09-kapitel-2.png) | ![Menü](docs/screenshots/04-menue.png) |
+| ![Home](docs/screenshots/01-home.png) | ![Article](docs/screenshots/05-article-start.png) | ![Chapter](docs/screenshots/09-chapter-2.png) | ![Menu](docs/screenshots/04-menu.png) |
 
-## Funktionen
+The screenshots show the German interface with articles from the German Wikipedia.
 
-- **Vier Reiter:** Home, Suche, Tabs, Menü. Die Reiterleiste ist standardmäßig immer sichtbar, auch beim
-  Lesen; im Menü lässt sie sich auf die vier Hauptseiten beschränken.
-- **Home:** Knopf zur Suche und die ersten drei Meldungen aus „In den Nachrichten“ der Wikipedia-Hauptseite.
-  Eine Meldung zeigt ihre Artikel als Knöpfe.
-- **Artikel:** Übersicht mit Titel, Bild, der ganzen Einleitung und den Abschnitten als Knöpfe im
-  Mudita Mindful Design. Literatur, Weblinks und Einzelnachweise stehen getrennt als „Anhang“.
-  Die Infobox wird zum Kapitel „Steckbrief“.
-- **Kapitel wie im E-Book:** Die Kopfzeile nennt Nummer und Namen des Kapitels, die umrandeten Knöpfe
-  „← K1“ und „K3 →“ führen zum vorigen und nächsten Kapitel; im ersten Kapitel führt der linke Knopf
-  zur Übersicht. Tippen auf den Titel führt ebenfalls zur Übersicht. Die Seitenzahl steht unten.
-- **Blättern wie in der Bibel-App für das Kompakt:** Der Text wird an Zeilengrenzen in Seiten geteilt,
-  eine Überschrift steht nie allein am Seitenende. Umgeblättert wird durch Wischen (nach links oder oben
-  vor, nach rechts oder unten zurück) oder mit den Lautstärketasten. Am Ende einer Seite geht es ins
-  nächste Kapitel, zurück landet man am Ende des vorigen.
-- **Links** sind gestrichelt unterstrichen und öffnen den Artikel im selben Tab; „Zurück“ führt zur vorigen Stelle.
-- **Tabs** behalten Kapitel und Seite und sind ohne Internet lesbar.
-- **Bilder** lassen sich ein- und ausschalten; standardmäßig sind sie eingeklappt und werden mit
-  „Bild anzeigen“ geladen.
-- **Satz:** Der Artikeltext steht im Blocksatz und wird nach den Regeln der Artikelsprache getrennt;
-  beides lässt sich im Menü einzeln abschalten.
-- **Menü:** Bilder, Reiterleiste, Lautstärketasten (leiser oder lauter blättert weiter, aus),
-  Blocksatz, Silbentrennung, Schriftgröße, Sprache der Wikipedia, Zwischenspeicher leeren, Über.
+## Features
 
-## Bauen
+- **Four tabs:** Home, Search, Tabs, Menu. The tab bar is always visible by default, also while
+  reading; in the menu it can be limited to the four main screens.
+- **Home:** a search button and the first three stories of "In the news" from the Wikipedia main page.
+  A story lists its articles as buttons.
+- **Articles:** an overview with the title, the lead picture, the whole lead section and the sections
+  as buttons in Mudita Mindful Design. Literature, web links and references are listed apart as
+  "Appendix". The infobox becomes a "Key facts" chapter.
+- **Chapters like an e-book:** the header names the chapter; outlined buttons "← C1" and "C3 →" go
+  to the previous and next chapter, and in the first chapter the left button opens the overview.
+  Tapping the title opens the overview as well. The page number is shown below the text.
+- **Turning pages like the Bible app for the Kompakt:** text is split into pages at line boundaries,
+  and a heading never ends a page. Pages turn by swiping (left or up goes forward, right or down goes
+  back) or with the volume keys. Past the last page the next chapter opens; going back lands on the
+  end of the previous one.
+- **Typesetting:** article text is justified and hyphenated with the rules of the article's language;
+  both can be switched off in the menu.
+- **Links** have a dashed underline and open the article in the same tab; "Back" returns to where
+  you were.
+- **Tabs** keep chapter and page and stay readable without internet.
+- **Pictures** can be switched on and off; by default they are collapsed and load with "Show picture".
+- **Menu:** pictures, tab bar, volume keys (volume down or up turns forward, off), justified text,
+  hyphenation, text size, Wikipedia language, clearing the cache, about.
+- **Languages:** the interface is in English and German and follows the language of the phone.
 
-Benötigt JDK 17 oder neuer und das Android SDK (compileSdk 37).
+## Building
+
+Needs JDK 17 or newer and the Android SDK (compileSdk 37).
 
 ```sh
-./gradlew :app:assembleDebug          # Debug-APK
-./gradlew :app:testDebugUnitTest      # Tests; Bildschirmfotos landen in app/build/shots
+./gradlew :app:assembleDebug          # debug APK
+./gradlew :app:testDebugUnitTest      # tests; screenshots are written to app/build/shots
 ```
 
-Für eine signierte Release-APK werden die Schlüsseldaten als Gradle-Eigenschaften übergeben:
+A signed release APK takes the signing data as Gradle properties:
 
 ```sh
 ./gradlew :app:assembleRelease -Pkompendium.storeFile=… -Pkompendium.storePassword=… \
   -Pkompendium.keyAlias=… -Pkompendium.keyPassword=…
 ```
 
-## Technik
+## How it works
 
-Kotlin, Jetpack Compose und [Mudita Mindful Design](https://github.com/mudita/MMD) (MMD) für die
-Bedienelemente. Die Artikel kommen als Parsoid-HTML über die REST-Schnittstelle der Wikipedia
-(`/w/rest.php/v1/page/{Titel}/html`) und werden mit Jsoup in Absätze, Listen, Bilder und Tabellenzeilen
-zerlegt; die Nachrichten stammen aus dem Feed `/api/rest_v1/feed/featured`. Bilder lädt Coil, das Netz
-OkHttp.
+Kotlin, Jetpack Compose and [Mudita Mindful Design](https://github.com/mudita/MMD) (MMD) for the
+controls. Articles come as Parsoid HTML from Wikipedia's REST interface
+(`/w/rest.php/v1/page/{title}/html`) and are taken apart with Jsoup into paragraphs, lists, pictures
+and table rows; the news come from the feed `/api/rest_v1/feed/featured`. Coil loads the pictures,
+OkHttp does the networking. Texts of the interface live in `app/src/main/res/values*/strings.xml`.
 
-## Inhalte
+## Content
 
-Die Texte der Wikipedia stehen unter der Lizenz
-[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.de); die App nennt in jedem Artikel
-Quelle und Lizenz. Die Bildschirmfotos oben zeigen Auszüge aus den Artikeln „Honigbienen“ und aus
-„In den Nachrichten“ der deutschsprachigen Wikipedia. Wikipedia ist eine eingetragene Marke der
-Wikimedia Foundation; Kompendium ist kein Angebot der Wikimedia Foundation.
+Wikipedia's texts are licensed under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); the app names source and licence
+under every article. The screenshots above show parts of the German article "Honigbienen" and of
+"In den Nachrichten" on the German Wikipedia. Wikipedia is a registered trademark of the Wikimedia
+Foundation; Kompendium is not a service of the Wikimedia Foundation.

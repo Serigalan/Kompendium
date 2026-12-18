@@ -1,11 +1,11 @@
 package com.serigalan.kompendium.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -97,10 +97,10 @@ class Nav {
 class Session {
     var query by mutableStateOf("")
     var results by mutableStateOf<List<SearchHit>?>(null)
-    var searchError by mutableStateOf<String?>(null)
+    var searchError by mutableStateOf<Int?>(null)
     var news by mutableStateOf<List<NewsItem>?>(null)
     var newsLang by mutableStateOf<String?>(null)
-    var newsError by mutableStateOf<String?>(null)
+    var newsError by mutableStateOf<Int?>(null)
     var newsAt = 0L
 }
 

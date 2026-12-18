@@ -86,11 +86,12 @@ class TestApp : KompendiumApp() {
 
 /**
  * Drives the real activity on a Kompakt-sized screen (480 × 800 px, hdpi) and saves
- * screenshots to build/shots for a visual check.
+ * screenshots to build/shots for a visual check. It runs in German, the language of the
+ * fixture articles.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w320dp-h533dp-hdpi", application = TestApp::class)
+@Config(sdk = [35], qualifiers = "de-w320dp-h533dp-hdpi", application = TestApp::class)
 class UiTest {
 
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
@@ -104,6 +105,8 @@ class UiTest {
         }
         rule.waitForIdle()
     }
+
+    private fun str(id: Int, vararg args: Any): String = activity.getString(id, *args)
 
     private fun ui(block: () -> Unit) {
         rule.runOnUiThread(block)
@@ -130,7 +133,7 @@ class UiTest {
     private fun openLink(title: String) {
         val uri = Uri.parse("https://de.wikipedia.org/wiki/" + Uri.encode(title.replace(' ', '_')))
         ui { activity.handle(Intent(Intent.ACTION_VIEW, uri)) }
-        waitForText("Übersicht")
+        waitForText(str(R.string.overview))
     }
 
     @Test fun screens() {
@@ -138,14 +141,14 @@ class UiTest {
         shot("01-home")
 
         ui { activity.nav.open(Screen.News(0)) }
-        shot("02-nachricht")
+        shot("02-news-story")
 
         ui { activity.nav.tab(Place.SEARCH) }
         ui { activity.nav.tab(Place.MENU) }
-        shot("04-menue")
+        shot("04-menu")
 
         openLink("Honigbienen")
-        shot("05-artikel-start")
+        shot("05-article-start")
 
         ui { activity.nav.tab(Place.TABS) }
         shot("06-tabs")
@@ -154,11 +157,11 @@ class UiTest {
     @Test fun search() {
         ui { activity.nav.tab(Place.SEARCH) }
         rule.onNode(hasSetTextAction()).performTextInput("Biene")
-        rule.onNodeWithContentDescription("Suchen").performClick()
+        rule.onNodeWithContentDescription(str(R.string.search_action)).performClick()
         waitForText("Honigbienen")
-        shot("03-suche")
+        shot("03-search")
         rule.onNodeWithText("Honigbienen").performClick()
-        waitForText("Übersicht")
+        waitForText(str(R.string.overview))
         assertEquals("Honigbienen", activity.store.tabs.first().spot.title)
     }
 
@@ -176,7 +179,7 @@ class UiTest {
         val afterOne = store.tab(tab.id)!!.spot
         assertEquals(-1, afterOne.chapter)
         assertTrue("page did not turn: $afterOne", afterOne.item > 0)
-        shot("07-artikel-seite-2")
+        shot("07-article-page-2")
 
         // Volume up goes back to the first page.
         press(KeyEvent.KEYCODE_VOLUME_UP)
@@ -185,10 +188,10 @@ class UiTest {
         // Turning past the last page opens the first chapter.
         repeat(30) { if (store.tab(tab.id)!!.spot.chapter < 0) press(KeyEvent.KEYCODE_VOLUME_DOWN) }
         assertEquals(0, store.tab(tab.id)!!.spot.chapter)
-        shot("08-kapitel-steckbrief")
+        shot("08-chapter-facts")
         repeat(40) { if (store.tab(tab.id)!!.spot.chapter < 1) press(KeyEvent.KEYCODE_VOLUME_DOWN) }
         assertEquals(1, store.tab(tab.id)!!.spot.chapter)
-        shot("09-kapitel-2")
+        shot("09-chapter-2")
 
         // At the first page of a chapter, the previous key lands on the end of the previous chapter.
         press(KeyEvent.KEYCODE_VOLUME_UP)
@@ -238,19 +241,19 @@ class UiTest {
             assertEquals(TextAlign.Start, it.textAlign)
             assertEquals(Hyphens.None, it.hyphens)
         }
-        shot("13-flattersatz")
+        shot("13-ragged")
     }
 
     @Test fun imagesCanBeExpandedAndTabBarHidden() {
         val store = activity.store
         openLink("Gewöhnliche Wespenbiene")
-        shot("10-bild-zu")
-        rule.onNodeWithText("Bild anzeigen").performClick()
+        shot("10-picture-collapsed")
+        rule.onNodeWithText(str(R.string.picture_show)).performClick()
         settle()
-        rule.onNodeWithText("Bild einklappen").assertExists()
-        shot("11-bild-offen")
+        rule.onNodeWithText(str(R.string.picture_hide)).assertExists()
+        shot("11-picture-open")
         ui { store.update { it.copy(tabBar = false) } }
-        rule.onNodeWithText("Menü").assertDoesNotExist()
-        shot("12-ohne-reiterleiste")
+        rule.onNodeWithText(str(R.string.tab_menu)).assertDoesNotExist()
+        shot("12-without-tab-bar")
     }
 }

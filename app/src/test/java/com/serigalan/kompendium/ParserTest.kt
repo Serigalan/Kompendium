@@ -30,7 +30,7 @@ class ParserTest {
     }
 
     @Test fun infoboxBecomesFactsChapterAndLeadImage() {
-        assertEquals(Parser.FACTS_TITLE, wespe.chapters.first().title)
+        assertTrue(wespe.chapters.first().facts)
         val rows = wespe.chapters.first().blocks.filterIsInstance<Block.Para>().map { it.rich.text }
         assertTrue(rows.toString(), "Gattung: Wespenbienen (Nomada)" in rows)
         assertNotNull(wespe.leadImage)
@@ -44,9 +44,10 @@ class ParserTest {
 
     @Test fun sectionsBecomeChaptersWithAppendixLast() {
         assertEquals(
-            listOf(Parser.FACTS_TITLE, "Merkmale", "Vorkommen und Lebensweise", "Literatur", "Weblinks", "Einzelnachweise"),
+            listOf("", "Merkmale", "Vorkommen und Lebensweise", "Literatur", "Weblinks", "Einzelnachweise"),
             wespe.chapters.map { it.title },
         )
+        assertEquals(listOf(true, false, false, false, false, false), wespe.chapters.map { it.facts })
         assertEquals(listOf(false, false, false, true, true, true), wespe.chapters.map { it.appendix })
         val refs = wespe.chapters.last().blocks.filterIsInstance<Block.Item>()
         assertEquals("1.", refs.first().marker)
@@ -68,9 +69,9 @@ class ParserTest {
         val headings = a.chapters.flatMap { c -> c.blocks.filterIsInstance<Block.Heading>().map { c.title to it } }
         assertTrue(headings.isNotEmpty())
         assertTrue(headings.all { it.second.level >= 3 })
-        val withSub = a.chapters.first { c -> c.title != Parser.FACTS_TITLE && c.blocks.any { it is Block.Heading } }
+        val withSub = a.chapters.first { c -> !c.facts && c.blocks.any { it is Block.Heading } }
         assertTrue(withSub.anchors.size > 1)
-        assertTrue(a.chapters.none { it.title.isBlank() })
+        assertTrue(a.chapters.none { !it.facts && it.title.isBlank() })
     }
 
     @Test fun inlineDetails() {

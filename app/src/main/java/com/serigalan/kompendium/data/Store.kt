@@ -1,29 +1,31 @@
 package com.serigalan.kompendium.data
 
 import android.content.SharedPreferences
+import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.serigalan.kompendium.R
+import java.io.File
+import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
-import java.io.File
-import java.security.MessageDigest
 
-enum class PageKeys(val label: String) {
-    DOWN_FORWARD("Leiser blättert weiter"),
-    UP_FORWARD("Lauter blättert weiter"),
-    OFF("Aus"),
+enum class PageKeys(@StringRes val label: Int) {
+    DOWN_FORWARD(R.string.page_keys_down),
+    UP_FORWARD(R.string.page_keys_up),
+    OFF(R.string.page_keys_off),
 }
 
-enum class TextSize(val label: String, val sp: Float) {
-    SMALL("Klein", 16f),
-    NORMAL("Normal", 18f),
-    LARGE("Groß", 20f),
-    HUGE("Sehr groß", 23f),
+enum class TextSize(@StringRes val label: Int, val sp: Float) {
+    SMALL(R.string.text_size_small, 16f),
+    NORMAL(R.string.text_size_normal, 18f),
+    LARGE(R.string.text_size_large, 20f),
+    HUGE(R.string.text_size_huge, 23f),
 }
 
 @Serializable

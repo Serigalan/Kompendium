@@ -34,6 +34,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.ParentDataModifier
 import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -42,6 +43,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.serigalan.kompendium.R
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -317,10 +319,11 @@ fun PageBar(state: PagedState, modifier: Modifier = Modifier) {
 
 @Composable
 private fun Arrow(up: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val description = stringResource(if (up) R.string.page_previous else R.string.page_next)
     Box(
         modifier = Modifier
             .size(48.dp)
-            .semantics { contentDescription = if (up) "Vorherige Seite" else "Nächste Seite" }
+            .semantics { contentDescription = description }
             .clickable(enabled = enabled, role = Role.Button, interactionSource = null, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

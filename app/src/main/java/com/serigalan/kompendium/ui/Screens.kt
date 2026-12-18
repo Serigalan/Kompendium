@@ -31,6 +31,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -43,6 +45,7 @@ import com.mudita.mmd.components.switcher.SwitchMMD
 import com.mudita.mmd.components.text.TextMMD
 import com.mudita.mmd.components.text_field.TextFieldMMD
 import com.serigalan.kompendium.BuildConfig
+import com.serigalan.kompendium.R
 import com.serigalan.kompendium.data.LANGUAGES
 import com.serigalan.kompendium.data.NewsItem
 import com.serigalan.kompendium.data.PageKeys
@@ -51,10 +54,10 @@ import com.serigalan.kompendium.data.Span
 import com.serigalan.kompendium.data.Store
 import com.serigalan.kompendium.data.Tab
 import com.serigalan.kompendium.data.TextSize
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.IOException
 
 fun languageName(code: String): String = LANGUAGES.firstOrNull { it.first == code }?.second ?: code
 
@@ -84,26 +87,25 @@ fun HomeScreen(nav: Nav, session: Session) {
             session.news = store.news(lang)
             session.newsAt = System.currentTimeMillis()
         } catch (e: IOException) {
-            session.newsError = if (session.news == null) "Keine Verbindung. Nachrichten können nicht geladen werden."
-            else "Keine Verbindung – zuletzt geladene Nachrichten."
+            session.newsError = if (session.news == null) R.string.news_offline else R.string.news_offline_cached
         }
     }
     Column(Modifier.fillMaxSize()) {
-        Header(title = "Kompendium", subtitle = "Wikipedia · ${languageName(lang)}")
+        Header(title = stringResource(R.string.app_name), subtitle = stringResource(R.string.wikipedia_language, languageName(lang)))
         val state = remember { PagedState() }
         PagedList(state) {
-            WideButton(label = "Wikipedia durchsuchen", leading = Glyphs.Search, trailing = null) { nav.tab(Place.SEARCH) }
-            ListHeading("In den Nachrichten")
+            WideButton(label = stringResource(R.string.search_wikipedia), leading = Glyphs.Search, trailing = null) { nav.tab(Place.SEARCH) }
+            ListHeading(stringResource(R.string.in_the_news))
             val news = session.news
             when {
-                news == null && session.newsError == null -> Note("Nachrichten werden geladen …")
-                news != null && news.isEmpty() -> Note("Für diese Sprache gibt es keine Nachrichten.")
+                news == null && session.newsError == null -> Note(stringResource(R.string.news_loading))
+                news != null && news.isEmpty() -> Note(stringResource(R.string.news_none))
             }
             news.orEmpty().take(3).forEachIndexed { i, item ->
                 if (i > 0) ListRule()
                 NewsEntry(item) { nav.open(Screen.News(i)) }
             }
-            session.newsError?.let { Note(it) }
+            session.newsError?.let { Note(stringResource(it)) }
         }
     }
 }
@@ -127,21 +129,21 @@ fun NewsScreen(nav: Nav, session: Session, index: Int) {
     val item = news.getOrNull(index)
     Column(Modifier.fillMaxSize()) {
         Header(
-            title = "In den Nachrichten",
-            subtitle = if (item != null) "Meldung ${index + 1} von ${news.size.coerceAtMost(3)}" else null,
-            left = HeaderAction(Glyphs.Back, "Zurück") { nav.back() },
+            title = stringResource(R.string.in_the_news),
+            subtitle = if (item != null) stringResource(R.string.news_story_of, index + 1, news.size.coerceAtMost(3)) else null,
+            left = HeaderAction(Glyphs.Back, stringResource(R.string.back)) { nav.back() },
         )
         val state = remember(index) { PagedState() }
         val lang = session.newsLang ?: store.settings.lang
         PagedList(state) {
             if (item == null) {
-                Note("Diese Meldung ist nicht mehr verfügbar.")
+                Note(stringResource(R.string.news_gone))
                 return@PagedList
             }
             val text = remember(item) { item.story.toAnnotated() }
             PageText(text, readingStyle(), onLink = { openArticle(store, nav, lang, it) })
             if (item.links.isNotEmpty()) {
-                ListHeading("Artikel zur Meldung")
+                ListHeading(stringResource(R.string.news_articles))
                 item.links.forEach { link ->
                     WideButton(label = link.title, detail = link.description, modifier = Modifier.pagedItem(before = 8.dp)) {
                         openArticle(store, nav, lang, link.title)
@@ -177,7 +179,7 @@ fun SearchScreen(nav: Nav, session: Session) {
                 session.results = store.wiki.search(lang, query)
             } catch (e: IOException) {
                 session.results = null
-                session.searchError = "Keine Verbindung. Die Suche braucht Internet."
+                session.searchError = R.string.search_offline
             }
             loading = false
             searches++
@@ -189,7 +191,7 @@ fun SearchScreen(nav: Nav, session: Session) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        Header(title = "Suche", subtitle = "Wikipedia · ${languageName(lang)}")
+        Header(title = stringResource(R.string.tab_search), subtitle = stringResource(R.string.wikipedia_language, languageName(lang)))
         Row(
             Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -199,13 +201,13 @@ fun SearchScreen(nav: Nav, session: Session) {
                 onValueChange = { session.query = it },
                 modifier = Modifier.weight(1f).focusRequester(focus),
                 singleLine = true,
-                placeholder = { TextMMD("Suchbegriff", style = MaterialTheme.typography.bodyLarge) },
+                placeholder = { TextMMD(stringResource(R.string.search_hint), style = MaterialTheme.typography.bodyLarge) },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { run() }),
             )
             Spacer(Modifier.width(8.dp))
             OutlinedButtonMMD(onClick = { run() }) {
-                Icon(Glyphs.Search, contentDescription = "Suchen", tint = Ink, modifier = Modifier.size(24.dp))
+                Icon(Glyphs.Search, contentDescription = stringResource(R.string.search_action), tint = Ink, modifier = Modifier.size(24.dp))
             }
         }
         Rule(thickness = 1.dp)
@@ -213,10 +215,10 @@ fun SearchScreen(nav: Nav, session: Session) {
         PagedList(state) {
             val results = session.results
             when {
-                loading -> Note("Suche läuft …")
-                session.searchError != null -> Note(session.searchError!!)
-                results == null -> Note("Suchbegriff eingeben und auf die Lupe tippen.")
-                results.isEmpty() -> Note("Keine Treffer für »${session.query.trim()}«.")
+                loading -> Note(stringResource(R.string.search_running))
+                session.searchError != null -> Note(stringResource(session.searchError!!))
+                results == null -> Note(stringResource(R.string.search_prompt))
+                results.isEmpty() -> Note(stringResource(R.string.search_no_results, session.query.trim()))
                 else -> results.forEachIndexed { i, hit ->
                     if (i > 0) ListRule()
                     Column(
@@ -251,17 +253,14 @@ fun TabsScreen(nav: Nav) {
     val tabs = store.tabs
     Column(Modifier.fillMaxSize()) {
         Header(
-            title = "Tabs",
-            subtitle = when (tabs.size) {
-                0 -> "Keine offenen Artikel"
-                1 -> "1 offener Artikel"
-                else -> "${tabs.size} offene Artikel"
-            },
+            title = stringResource(R.string.tab_tabs),
+            subtitle = if (tabs.isEmpty()) stringResource(R.string.tabs_none)
+            else pluralStringResource(R.plurals.tabs_open, tabs.size, tabs.size),
         )
         val state = remember { PagedState() }
         PagedList(state) {
             if (tabs.isEmpty()) {
-                Note("Artikel aus der Suche und den Nachrichten erscheinen hier und bleiben ohne Internet lesbar.")
+                Note(stringResource(R.string.tabs_empty))
             }
             tabs.toList().forEachIndexed { i, tab ->
                 if (i > 0) ListRule()
@@ -269,7 +268,7 @@ fun TabsScreen(nav: Nav) {
             }
             if (tabs.size > 1) {
                 WideButton(
-                    label = "Alle Tabs schließen",
+                    label = stringResource(R.string.tabs_close_all),
                     trailing = Glyphs.Close,
                     modifier = Modifier.pagedItem(before = 20.dp),
                 ) { store.closeAll() }
@@ -293,17 +292,20 @@ private fun TabEntry(tab: Tab, onOpen: () -> Unit, onClose: () -> Unit) {
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            val where = if (spot.chapter < 0) "Übersicht"
-            else "Kapitel ${spot.chapter + 1}" + (spot.chapterTitle?.let { ": $it" } ?: "")
+            val where = when {
+                spot.chapter < 0 -> stringResource(R.string.overview)
+                spot.chapterTitle.isNullOrEmpty() -> stringResource(R.string.chapter_number, spot.chapter + 1)
+                else -> stringResource(R.string.chapter_titled, spot.chapter + 1, spot.chapterTitle)
+            }
             TextMMD(text = where, style = smallStyle(), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Box(
             Modifier
                 .size(48.dp)
-                .clickable(interactionSource = null, indication = null, role = Role.Button, onClickLabel = "Schließen", onClick = onClose),
+                .clickable(interactionSource = null, indication = null, role = Role.Button, onClickLabel = stringResource(R.string.close), onClick = onClose),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Glyphs.Close, contentDescription = "Tab schließen", tint = Ink, modifier = Modifier.size(24.dp))
+            Icon(Glyphs.Close, contentDescription = stringResource(R.string.tab_close), tint = Ink, modifier = Modifier.size(24.dp))
         }
     }
 }
@@ -317,50 +319,50 @@ fun MenuScreen(nav: Nav) {
     var cleared by remember { mutableIntStateOf(0) }
     val cacheBytes by produceState(-1L, cleared) { value = withContext(Dispatchers.IO) { store.cacheBytes() } }
     Column(Modifier.fillMaxSize()) {
-        Header(title = "Menü")
+        Header(title = stringResource(R.string.tab_menu))
         val state = remember { PagedState() }
         PagedList(state) {
-            ListHeading("Bilder", first = true)
-            SwitchRow("Bilder anzeigen", settings.images) { on -> store.update { it.copy(images = on) } }
+            ListHeading(stringResource(R.string.pictures), first = true)
+            SwitchRow(stringResource(R.string.pictures_show), settings.images) { on -> store.update { it.copy(images = on) } }
             SwitchRow(
-                label = "Bilder eingeklappt",
+                label = stringResource(R.string.pictures_collapsed),
                 checked = settings.imagesCollapsed,
                 enabled = settings.images,
             ) { on -> store.update { it.copy(imagesCollapsed = on) } }
 
-            ListHeading("Reiterleiste")
-            SwitchRow("Immer sichtbar", settings.tabBar) { on -> store.update { it.copy(tabBar = on) } }
+            ListHeading(stringResource(R.string.tab_bar))
+            SwitchRow(stringResource(R.string.tab_bar_always), settings.tabBar) { on -> store.update { it.copy(tabBar = on) } }
 
-            ListHeading("Blättern mit Lautstärketasten")
+            ListHeading(stringResource(R.string.page_keys))
             PageKeys.entries.forEach { keys ->
-                RadioRow(keys.label, settings.pageKeys == keys) { store.update { it.copy(pageKeys = keys) } }
+                RadioRow(stringResource(keys.label), settings.pageKeys == keys) { store.update { it.copy(pageKeys = keys) } }
             }
 
-            ListHeading("Text")
-            SwitchRow("Blocksatz", settings.justify) { on -> store.update { it.copy(justify = on) } }
-            SwitchRow("Silbentrennung", settings.hyphenate) { on -> store.update { it.copy(hyphenate = on) } }
+            ListHeading(stringResource(R.string.text))
+            SwitchRow(stringResource(R.string.justify), settings.justify) { on -> store.update { it.copy(justify = on) } }
+            SwitchRow(stringResource(R.string.hyphenate), settings.hyphenate) { on -> store.update { it.copy(hyphenate = on) } }
 
-            ListHeading("Schriftgröße")
+            ListHeading(stringResource(R.string.text_size))
             TextSize.entries.forEach { size ->
-                RadioRow(size.label, settings.textSize == size) { store.update { it.copy(textSize = size) } }
+                RadioRow(stringResource(size.label), settings.textSize == size) { store.update { it.copy(textSize = size) } }
             }
 
-            ListHeading("Sprache")
+            ListHeading(stringResource(R.string.language))
             WideButton(label = languageName(settings.lang)) {
                 nav.open(Screen.Languages)
             }
 
-            ListHeading("Speicher")
+            ListHeading(stringResource(R.string.storage))
             WideButton(
-                label = if (cacheBytes < 0) "Zwischenspeicher leeren"
-                else "Zwischenspeicher leeren (%.1f MB)".format(cacheBytes / 1_048_576.0),
+                label = if (cacheBytes < 0) stringResource(R.string.clear_cache)
+                else stringResource(R.string.clear_cache_size, cacheBytes / 1_048_576.0),
                 trailing = null,
             ) {
                 store.clearCache()
                 cleared++
             }
 
-            WideButton(label = "Über Kompendium", modifier = Modifier.pagedItem(before = 22.dp)) { nav.open(Screen.About) }
+            WideButton(label = stringResource(R.string.about), modifier = Modifier.pagedItem(before = 22.dp)) { nav.open(Screen.About) }
         }
     }
 }
@@ -409,7 +411,11 @@ private fun RadioRow(label: String, selected: Boolean, onSelect: () -> Unit) {
 fun LanguagesScreen(nav: Nav) {
     val store = LocalStore.current
     Column(Modifier.fillMaxSize()) {
-        Header(title = "Sprache", subtitle = "Für Suche und Nachrichten", left = HeaderAction(Glyphs.Back, "Zurück") { nav.back() })
+        Header(
+            title = stringResource(R.string.language),
+            subtitle = stringResource(R.string.language_for),
+            left = HeaderAction(Glyphs.Back, stringResource(R.string.back)) { nav.back() },
+        )
         val state = remember { PagedState() }
         PagedList(state) {
             LANGUAGES.forEach { (code, name) ->
@@ -425,32 +431,22 @@ fun LanguagesScreen(nav: Nav) {
 @Composable
 fun AboutScreen(nav: Nav) {
     Column(Modifier.fillMaxSize()) {
-        Header(title = "Über Kompendium", subtitle = "Version ${BuildConfig.VERSION_NAME}", left = HeaderAction(Glyphs.Back, "Zurück") { nav.back() })
+        Header(
+            title = stringResource(R.string.about),
+            subtitle = stringResource(R.string.about_version, BuildConfig.VERSION_NAME),
+            left = HeaderAction(Glyphs.Back, stringResource(R.string.back)) { nav.back() },
+        )
         val state = remember { PagedState() }
         PagedList(state) {
             val style = readingStyle()
             val small = smallStyle()
-            PageText(AnnotatedString("Kompendium ist ein Wikipedia-Leser für das Mudita Kompakt. Artikel werden wie ein Buch in Kapiteln gelesen und seitenweise umgeblättert."), style)
-            ListHeading("Inhalte")
-            PageText(
-                AnnotatedString(
-                    "Die Texte stammen aus der Wikipedia und stehen unter der Lizenz Creative Commons " +
-                        "Namensnennung – Weitergabe unter gleichen Bedingungen 4.0 (CC BY-SA 4.0). Die Autorinnen " +
-                        "und Autoren eines Artikels sind in seiner Versionsgeschichte auf wikipedia.org aufgeführt. " +
-                        "Bilder stammen meist aus Wikimedia Commons; ihre Lizenzen stehen auf der jeweiligen Dateiseite.",
-                ),
-                style,
-            )
-            PageText(AnnotatedString("Wikipedia ist eine eingetragene Marke der Wikimedia Foundation. Kompendium ist kein Angebot der Wikimedia Foundation."), small)
-            ListHeading("Software")
-            PageText(
-                AnnotatedString(
-                    "Gestaltet mit Mudita Mindful Design (Apache 2.0) und der Schrift Lato (SIL Open Font License). " +
-                        "Verwendet Jsoup (MIT), OkHttp, Coil, Kotlin und AndroidX (Apache 2.0).",
-                ),
-                small,
-            )
-            PageText(AnnotatedString("Quellcode: github.com/Serigalan/Kompendium"), small)
+            PageText(AnnotatedString(stringResource(R.string.about_intro)), style)
+            ListHeading(stringResource(R.string.about_content))
+            PageText(AnnotatedString(stringResource(R.string.about_content_text)), style)
+            PageText(AnnotatedString(stringResource(R.string.about_trademark)), small)
+            ListHeading(stringResource(R.string.about_software))
+            PageText(AnnotatedString(stringResource(R.string.about_software_text)), small)
+            PageText(AnnotatedString(stringResource(R.string.about_source)), small)
         }
     }
 }

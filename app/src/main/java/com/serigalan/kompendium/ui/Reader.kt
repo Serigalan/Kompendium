@@ -1,16 +1,13 @@
 package com.serigalan.kompendium.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.sp
-import com.mudita.mmd.components.text.TextMMD
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -21,9 +18,15 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.mudita.mmd.components.text.TextMMD
+import com.serigalan.kompendium.R
 import com.serigalan.kompendium.data.Article
 import com.serigalan.kompendium.data.Block
 import com.serigalan.kompendium.data.Store
@@ -36,7 +39,7 @@ import java.util.Date
 private sealed interface Load {
     data object Loading : Load
     data class Ready(val article: Article) : Load
-    data class Failed(val message: String) : Load
+    data class Failed(@StringRes val message: Int, val detail: String? = null) : Load
 }
 
 /** What the article start page shows, one paged child each, in order. */
@@ -111,15 +114,15 @@ fun ReadScreen(nav: Nav, tabId: Long) {
     Column(Modifier.fillMaxSize()) {
         when (state) {
             Load.Loading -> {
-                Header(spot.title, "Wird geladen …", left = HeaderAction(Glyphs.Back, "Zurück") { back() })
-                Message("Artikel wird geladen …")
+                Header(spot.title, stringResource(R.string.loading), left = HeaderAction(Glyphs.Back, stringResource(R.string.back)) { back() })
+                Message(stringResource(R.string.article_loading))
             }
             is Load.Failed -> {
-                Header(spot.title, "Nicht geladen", left = HeaderAction(Glyphs.Back, "Zurück") { back() })
+                Header(spot.title, stringResource(R.string.not_loaded), left = HeaderAction(Glyphs.Back, stringResource(R.string.back)) { back() })
                 val page = remember { PagedState() }
                 PagedList(page) {
-                    Note(state.message)
-                    WideButton("Erneut versuchen", trailing = null, modifier = Modifier.pagedItem(before = 16.dp)) { refreshes++ }
+                    Note(stringResource(state.message, state.detail.orEmpty()))
+                    WideButton(stringResource(R.string.retry), trailing = null, modifier = Modifier.pagedItem(before = 16.dp)) { refreshes++ }
                 }
             }
             is Load.Ready -> CompositionLocalProvider(LocalTextLang provides state.article.lang) {
@@ -139,10 +142,10 @@ private suspend fun load(store: Store, lang: String, title: String, refresh: Boo
     Load.Ready(store.article(lang, title, refresh))
 } catch (e: WikiException) {
     store.cached(lang, title)?.let { Load.Ready(it) }
-        ?: Load.Failed(if (e.notFound) "Diesen Artikel gibt es in der Wikipedia nicht." else "Der Artikel konnte nicht geladen werden (${e.message}).")
+        ?: if (e.notFound) Load.Failed(R.string.article_not_found) else Load.Failed(R.string.article_failed, e.message)
 } catch (e: IOException) {
     store.cached(lang, title)?.let { Load.Ready(it) }
-        ?: Load.Failed("Keine Verbindung. Der Artikel ist noch nicht offline gespeichert.")
+        ?: Load.Failed(R.string.article_offline)
 }
 
 @Composable
@@ -164,6 +167,8 @@ private fun ArticleView(
     val pending = remember { Pending() }
     val expanded = remember(article.lang, article.title) { mutableStateMapOf<String, Boolean>() }
     val chapters = article.chapters
+    val factsTitle = stringResource(R.string.facts)
+    fun titleOf(c: Int): String = chapters[c].let { if (it.facts) factsTitle else it.title }
 
     // A redirect lands on another title; remember the real one.
     LaunchedEffect(article.title, spot.title) {
@@ -178,14 +183,14 @@ private fun ArticleView(
                 .let { if (it < 0) 0 else it + CHAPTER_TITLE_ITEMS }
         } else 0
         store.updateSpot(tabId) {
-            it.copy(chapter = c, item = item, char = 0, fragment = null, chapterTitle = chapters.getOrNull(c)?.title)
+            it.copy(chapter = c, item = item, char = 0, fragment = null, chapterTitle = if (c >= 0) titleOf(c) else null)
         }
     }
 
     fun goChapter(c: Int, atEnd: Boolean = false) {
         if (c !in chapters.indices) return
         pending.atEnd = atEnd
-        store.updateSpot(tabId) { it.copy(chapter = c, item = 0, char = 0, chapterTitle = chapters[c].title) }
+        store.updateSpot(tabId) { it.copy(chapter = c, item = 0, char = 0, chapterTitle = titleOf(c)) }
     }
 
     fun toStart(fromChapter: Int) {
@@ -214,8 +219,8 @@ private fun ArticleView(
     if (chapter == null) {
         Header(
             title = article.displayTitle,
-            subtitle = "Übersicht",
-            left = HeaderAction(Glyphs.Back, "Zurück", onClick = onBack),
+            subtitle = stringResource(R.string.overview),
+            left = HeaderAction(Glyphs.Back, stringResource(R.string.back), onClick = onBack),
             right = if (chapters.isNotEmpty()) chapterButton(0, forward = true) { goChapter(0) } else null,
         )
         ReaderBody(page, onEdge = { forward -> if (forward) goChapter(0) }) {
@@ -224,10 +229,10 @@ private fun ArticleView(
                     StartItem.Title -> PageText(AnnotatedString(article.displayTitle), headingStyle(1))
                     StartItem.LeadImage -> BlockItem(article.leadImage!!, ::follow, expanded)
                     is StartItem.Lead -> BlockItem(item.block, ::follow, expanded)
-                    StartItem.Contents -> ListHeading("Kapitel")
-                    StartItem.Appendix -> ListHeading("Anhang")
+                    StartItem.Contents -> ListHeading(stringResource(R.string.chapters))
+                    StartItem.Appendix -> ListHeading(stringResource(R.string.appendix))
                     is StartItem.ChapterLink -> WideButton(
-                        label = chapters[item.index].title,
+                        label = titleOf(item.index),
                         modifier = Modifier.pagedItem(before = 8.dp),
                     ) { goChapter(item.index) }
                     StartItem.Source -> SourceNote(article, onRefresh)
@@ -238,9 +243,9 @@ private fun ArticleView(
         val current = chapters[chapter]
         Header(
             title = article.displayTitle,
-            subtitle = "Kapitel ${chapter + 1}: ${current.title}",
+            subtitle = stringResource(R.string.chapter_titled, chapter + 1, titleOf(chapter)),
             left = if (chapter == 0) {
-                HeaderAction(Glyphs.Overview, "Übersicht", outlined = true) { toStart(0) }
+                HeaderAction(Glyphs.Overview, stringResource(R.string.overview), outlined = true) { toStart(0) }
             } else {
                 chapterButton(chapter - 1, forward = false) { goChapter(chapter - 1) }
             },
@@ -257,17 +262,18 @@ private fun ArticleView(
                 }
             },
         ) {
-            PageText(AnnotatedString(current.title), headingStyle(2), heading = true)
+            PageText(AnnotatedString(titleOf(chapter)), headingStyle(2), heading = true)
             current.blocks.forEach { BlockItem(it, ::follow, expanded) }
         }
     }
 }
 
-/** Outlined header button "← K2" or "K4 →" for the chapter with index [index]. */
+/** Outlined header button "← C2" or "C4 →" for the chapter with index [index]. */
+@Composable
 private fun chapterButton(index: Int, forward: Boolean, onClick: () -> Unit) = HeaderAction(
     icon = if (forward) Glyphs.Forward else Glyphs.Back,
-    description = if (forward) "Weiter zu Kapitel ${index + 1}" else "Zurück zu Kapitel ${index + 1}",
-    label = "K${index + 1}",
+    description = stringResource(if (forward) R.string.chapter_forward else R.string.chapter_backward, index + 1),
+    label = stringResource(R.string.chapter_short, index + 1),
     labelFirst = forward,
     onClick = onClick,
 )
@@ -278,13 +284,13 @@ private fun SourceNote(article: Article, onRefresh: () -> Unit) {
     Column(Modifier.pagedItem(before = 24.dp)) {
         PageText(
             AnnotatedString(
-                "Quelle: Artikel »${article.title}« der Wikipedia (${article.lang}.wikipedia.org), " +
-                    "Lizenz CC BY-SA 4.0" + (date?.let { ", abgerufen am $it" } ?: "") + ".",
+                if (date != null) stringResource(R.string.source_note_dated, article.title, article.lang, date)
+                else stringResource(R.string.source_note, article.title, article.lang),
             ),
             smallStyle().copy(color = Faint),
             paged = false,
         )
-        WideButton("Artikel neu laden", trailing = null, modifier = Modifier.padding(top = 10.dp), onClick = onRefresh)
+        WideButton(stringResource(R.string.reload_article), trailing = null, modifier = Modifier.padding(top = 10.dp), onClick = onRefresh)
     }
 }
 
@@ -308,7 +314,7 @@ private fun ReaderBody(state: PagedState, onEdge: (forward: Boolean) -> Unit, co
             }
         }
         TextMMD(
-            text = "Seite ${state.page + 1} von ${state.count}",
+            text = stringResource(R.string.page_of, state.page + 1, state.count),
             modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
             style = MaterialTheme.typography.labelMedium.copy(fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Normal),
             textAlign = TextAlign.Center,

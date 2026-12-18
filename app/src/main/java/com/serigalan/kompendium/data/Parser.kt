@@ -10,11 +10,9 @@ import org.jsoup.nodes.TextNode
  *
  * The page is split into the lead (section 0) and one chapter per top-level section (h2).
  * Lower headings stay inside their chapter as [Block.Heading]. Infoboxes become a separate
- * "Steckbrief" chapter, because a 480 px wide page cannot show a floating table next to text.
+ * facts chapter, because a 480 px wide page cannot show a floating table next to text.
  */
 object Parser {
-
-    const val FACTS_TITLE = "Steckbrief"
 
     /** Elements that carry no reading value on a small e-ink page. */
     private const val JUNK = "style, script, link, meta, noscript, sup.reference, sup.mw-ref, .mw-ref, " +
@@ -83,7 +81,7 @@ object Parser {
 
         val result = mutableListOf<Chapter>()
         if (factBlocks.any { it !is Block.Heading && it !is Block.Image }) {
-            result += Chapter(FACTS_TITLE, trimHeadings(factBlocks))
+            result += Chapter(title = "", blocks = trimHeadings(factBlocks), facts = true)
         }
         for (c in chapters) {
             if (c.blocks.isEmpty()) continue
@@ -105,7 +103,7 @@ object Parser {
         )
     }
 
-    /** A story of the featured feed ("In den Nachrichten") as rich text. */
+    /** A story of the featured feed ("In the news") as rich text. */
     fun story(html: String): Rich {
         val b = RichBuilder()
         Jsoup.parseBodyFragment(html).body().childNodes().forEach { inline(it, b) }

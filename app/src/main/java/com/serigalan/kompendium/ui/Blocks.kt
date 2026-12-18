@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -35,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.mudita.mmd.components.buttons.OutlinedButtonMMD
 import com.mudita.mmd.components.text.TextMMD
+import com.serigalan.kompendium.R
 import com.serigalan.kompendium.data.Block
 
 private val grayscale = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
@@ -132,7 +134,7 @@ private fun ImageItem(block: Block.Image, expanded: SnapshotStateMap<String, Boo
     val caption = block.caption?.text?.takeIf { it.isNotBlank() }
     if (!open) {
         WideButton(
-            label = "Bild anzeigen",
+            label = stringResource(R.string.picture_show),
             detail = caption,
             leading = Glyphs.Picture,
             trailing = null,
@@ -151,7 +153,7 @@ private fun ImageItem(block: Block.Image, expanded: SnapshotStateMap<String, Boo
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             AsyncImage(
                 model = block.url,
-                contentDescription = caption ?: "Bild",
+                contentDescription = caption ?: stringResource(R.string.picture),
                 modifier = Modifier.size(width.coerceAtMost(page.width), height),
                 placeholder = ColorPainter(Faint.copy(alpha = 0.12f)),
                 error = ColorPainter(Faint.copy(alpha = 0.12f)),
@@ -176,7 +178,7 @@ private fun ImageItem(block: Block.Image, expanded: SnapshotStateMap<String, Boo
                 Icon(Glyphs.Collapse, contentDescription = null, tint = Ink, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
                 TextMMD(
-                    text = "Bild einklappen",
+                    text = stringResource(R.string.picture_hide),
                     style = MaterialTheme.typography.labelLarge.copy(fontSize = 16.sp),
                 )
             }

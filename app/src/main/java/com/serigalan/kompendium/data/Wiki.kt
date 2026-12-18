@@ -48,8 +48,8 @@ class Wiki(val client: OkHttpClient = defaultClient()) {
             .addPathSegment("html")
             .build()
         client.newCall(Request.Builder().url(url).build()).execute().use { response ->
-            if (response.code == 404) throw WikiException("Artikel nicht gefunden", notFound = true)
-            if (!response.isSuccessful) throw WikiException("Fehler ${response.code}")
+            if (response.code == 404) throw WikiException("Not found", notFound = true)
+            if (!response.isSuccessful) throw WikiException("HTTP ${response.code}")
             val segments = response.request.url.pathSegments
             val finalTitle = segments.getOrNull(segments.size - 2)?.replace('_', ' ') ?: title
             Parser.article(response.body.string(), lang, finalTitle, System.currentTimeMillis())
@@ -73,7 +73,7 @@ class Wiki(val client: OkHttpClient = defaultClient()) {
     }
 
     /**
-     * The first stories of "In den Nachrichten". The featured feed lists them in the order of
+     * The first stories of "In the news". The featured feed lists them in the order of
      * the main page; if it has none, the German main page box is read directly.
      */
     suspend fun news(lang: String, today: LocalDate = LocalDate.now()): List<NewsItem> = withContext(Dispatchers.IO) {
@@ -121,8 +121,8 @@ class Wiki(val client: OkHttpClient = defaultClient()) {
 
     private fun getJson(url: HttpUrl) =
         client.newCall(Request.Builder().url(url).build()).execute().use { response ->
-            if (response.code == 404) throw WikiException("Nicht gefunden", notFound = true)
-            if (!response.isSuccessful) throw WikiException("Fehler ${response.code}")
+            if (response.code == 404) throw WikiException("Not found", notFound = true)
+            if (!response.isSuccessful) throw WikiException("HTTP ${response.code}")
             json.parseToJsonElement(response.body.string())
         }
 

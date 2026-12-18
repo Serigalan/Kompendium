@@ -58,6 +58,8 @@ sealed interface Block {
 data class Chapter(
     val title: String,
     val blocks: List<Block>,
+    /** The facts taken from the infobox; shown under a title of the app's own language. */
+    val facts: Boolean = false,
     /** Literature, references, web links: listed apart on the article start page. */
     val appendix: Boolean = false,
     /** Heading ids inside this chapter, for links of the form Title#Anchor. */

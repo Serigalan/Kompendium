@@ -1,5 +1,6 @@
 package com.serigalan.kompendium.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,6 +35,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -58,6 +60,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.mudita.mmd.components.buttons.OutlinedButtonMMD
 import com.mudita.mmd.components.text.TextMMD
+import com.serigalan.kompendium.R
 import com.serigalan.kompendium.data.Rich
 import com.serigalan.kompendium.data.Span
 import com.serigalan.kompendium.data.Store
@@ -274,9 +277,9 @@ class HeaderAction(
     val icon: ImageVector,
     val description: String,
     val enabled: Boolean = true,
-    /** Short text next to the icon, e.g. "K3"; makes it an outlined button. */
+    /** Short text next to the icon, e.g. "C3"; makes it an outlined button. */
     val label: String? = null,
-    /** Text before the icon (for forward buttons: "K3 →"). */
+    /** Text before the icon (for forward buttons: "C3 →"). */
     val labelFirst: Boolean = false,
     val outlined: Boolean = label != null,
     val onClick: () -> Unit,
@@ -369,7 +372,7 @@ private fun HeaderButton(action: HeaderAction) {
     }
 }
 
-/** Outlined MMD button in the header: chapter arrows like "← K1" and "K3 →". */
+/** Outlined MMD button in the header: chapter arrows like "← C1" and "C3 →". */
 @Composable
 private fun OutlinedHeaderButton(action: HeaderAction) {
     OutlinedButtonMMD(
@@ -400,11 +403,11 @@ private fun OutlinedHeaderButton(action: HeaderAction) {
     }
 }
 
-enum class Place(val label: String, val icon: ImageVector) {
-    HOME("Home", Glyphs.Home),
-    SEARCH("Suche", Glyphs.Search),
-    TABS("Tabs", Glyphs.Tabs),
-    MENU("Menü", Glyphs.Menu),
+enum class Place(@StringRes val label: Int, val icon: ImageVector) {
+    HOME(R.string.tab_home, Glyphs.Home),
+    SEARCH(R.string.tab_search, Glyphs.Search),
+    TABS(R.string.tab_tabs, Glyphs.Tabs),
+    MENU(R.string.tab_menu, Glyphs.Menu),
 }
 
 /** Bottom tab bar, drawn like the one of the Bible app: filled box for the current place. */
@@ -441,7 +444,7 @@ fun MainTabs(current: Place?, onSelect: (Place) -> Unit) {
                         Icon(place.icon, contentDescription = null, tint = if (selected) Paper else Ink, modifier = Modifier.size(24.dp))
                     }
                     TextMMD(
-                        text = place.label,
+                        text = stringResource(place.label),
                         modifier = Modifier.padding(top = 2.dp),
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontSize = 15.sp,
