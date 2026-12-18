@@ -1,0 +1,223 @@
+package com.serigalan.kompendium
+
+import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
+import android.view.KeyEvent
+import com.serigalan.kompendium.data.PageKeys
+import com.serigalan.kompendium.data.Wiki
+import com.serigalan.kompendium.ui.Place
+import com.serigalan.kompendium.ui.Screen
+import okhttp3.Interceptor
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.onAllNodesWithText
+import org.junit.Rule
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/** Answers like Wikipedia from the test fixtures; pictures are not available. */
+class FakeWikipedia : Interceptor {
+    private val pages = mapOf(
+        "Gewöhnliche_Wespenbiene" to "gewoehnliche_wespenbiene.html",
+        "Nomada_fucata" to "gewoehnliche_wespenbiene.html",
+        "Honigbienen" to "honigbienen.html",
+        "Wildbiene_des_Jahres" to "wildbiene_des_jahres.html",
+    )
+
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val url = chain.request().url
+        val path = url.pathSegments
+        val (code, body, type) = when {
+            "featured" in path -> Triple(200, fixture("feed_news.json"), "application/json")
+            path.take(4) == listOf("w", "rest.php", "v1", "page") -> {
+                val file = pages[path[4]]
+                if (file != null) Triple(200, fixture(file), "text/html") else Triple(404, "{}", "application/json")
+            }
+            "search" in path -> Triple(
+                200,
+                """{"pages":[
+                    {"title":"Gewöhnliche Wespenbiene","description":"Art der Gattung Wespenbienen"},
+                    {"title":"Honigbienen","description":"Gattung der Echten Bienen"},
+                    {"title":"Wildbiene des Jahres","description":"jährlich gekürte Wildbienenart"}]}""",
+                "application/json",
+            )
+            else -> Triple(404, "", "text/plain")
+        }
+        return Response.Builder()
+            .request(chain.request())
+            .protocol(Protocol.HTTP_1_1)
+            .code(code)
+            .message(if (code == 200) "OK" else "Not Found")
+            .body(body.toResponseBody(type.toMediaType()))
+            .build()
+    }
+}
+
+class TestApp : KompendiumApp() {
+    override fun createWiki(): Wiki = Wiki(OkHttpClient.Builder().addInterceptor(FakeWikipedia()).build())
+}
+
+/**
+ * Drives the real activity on a Kompakt-sized screen (480 × 800 px, hdpi) and saves
+ * screenshots to build/shots for a visual check.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w320dp-h533dp-hdpi", application = TestApp::class)
+class UiTest {
+
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    private val activity get() = rule.activity
+
+    /** Lets coroutines on the IO dispatcher finish and the UI recompose. */
+    private fun settle() {
+        repeat(4) {
+            rule.waitForIdle()
+            Thread.sleep(40)
+        }
+        rule.waitForIdle()
+    }
+
+    private fun ui(block: () -> Unit) {
+        rule.runOnUiThread(block)
+        settle()
+    }
+
+    private fun waitForText(text: String) {
+        rule.waitUntil(10_000) { rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+        settle()
+    }
+
+    private fun shot(name: String) {
+        settle()
+        val bitmap = rule.onRoot().captureToImage().asAndroidBitmap()
+        val dir = File("build/shots").apply { mkdirs() }
+        File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private fun press(keyCode: Int) = ui {
+        activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
+        activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+    }
+
+    private fun openLink(title: String) {
+        val uri = Uri.parse("https://de.wikipedia.org/wiki/" + Uri.encode(title.replace(' ', '_')))
+        ui { activity.handle(Intent(Intent.ACTION_VIEW, uri)) }
+        waitForText("Übersicht")
+    }
+
+    @Test fun screens() {
+        waitForText("Beide Kammern")
+        shot("01-home")
+
+        ui { activity.nav.open(Screen.News(0)) }
+        shot("02-nachricht")
+
+        ui { activity.nav.tab(Place.SEARCH) }
+        ui { activity.nav.tab(Place.MENU) }
+        shot("04-menue")
+
+        openLink("Honigbienen")
+        shot("05-artikel-start")
+
+        ui { activity.nav.tab(Place.TABS) }
+        shot("06-tabs")
+    }
+
+    @Test fun search() {
+        ui { activity.nav.tab(Place.SEARCH) }
+        rule.onNode(hasSetTextAction()).performTextInput("Biene")
+        rule.onNodeWithContentDescription("Suchen").performClick()
+        waitForText("Honigbienen")
+        shot("03-suche")
+        rule.onNodeWithText("Honigbienen").performClick()
+        waitForText("Übersicht")
+        assertEquals("Honigbienen", activity.store.tabs.first().spot.title)
+    }
+
+    @Test fun volumeKeysTurnPagesAndChapters() {
+        val store = activity.store
+        assertEquals(PageKeys.DOWN_FORWARD, store.settings.pageKeys)
+        openLink("Honigbienen")
+        val tab = store.tabs.first()
+        assertEquals("Honigbienen", tab.spot.title)
+        assertEquals(-1, tab.spot.chapter)
+        assertEquals(0, tab.spot.item)
+
+        // Volume down turns to the next page of the start page.
+        press(KeyEvent.KEYCODE_VOLUME_DOWN)
+        val afterOne = store.tab(tab.id)!!.spot
+        assertEquals(-1, afterOne.chapter)
+        assertTrue("page did not turn: $afterOne", afterOne.item > 0)
+        shot("07-artikel-seite-2")
+
+        // Volume up goes back to the first page.
+        press(KeyEvent.KEYCODE_VOLUME_UP)
+        assertEquals(0, store.tab(tab.id)!!.spot.item)
+
+        // Turning past the last page opens the first chapter.
+        repeat(30) { if (store.tab(tab.id)!!.spot.chapter < 0) press(KeyEvent.KEYCODE_VOLUME_DOWN) }
+        assertEquals(0, store.tab(tab.id)!!.spot.chapter)
+        shot("08-kapitel-steckbrief")
+        repeat(40) { if (store.tab(tab.id)!!.spot.chapter < 1) press(KeyEvent.KEYCODE_VOLUME_DOWN) }
+        assertEquals(1, store.tab(tab.id)!!.spot.chapter)
+        shot("09-kapitel-2")
+
+        // At the first page of a chapter, the previous key lands on the end of the previous chapter.
+        press(KeyEvent.KEYCODE_VOLUME_UP)
+        assertEquals(0, store.tab(tab.id)!!.spot.chapter)
+
+        // With page keys switched off, the volume keys are left to the system.
+        ui { store.update { it.copy(pageKeys = PageKeys.OFF) } }
+        val before = store.tab(tab.id)!!.spot
+        press(KeyEvent.KEYCODE_VOLUME_DOWN)
+        assertEquals(before, store.tab(tab.id)!!.spot)
+    }
+
+    @Test fun swipeTurnsThePage() {
+        openLink("Honigbienen")
+        val store = activity.store
+        val id = store.tabs.first().id
+        rule.onRoot().performTouchInput { swipeUp(startY = centerY + 150f, endY = centerY - 150f) }
+        settle()
+        assertTrue(store.tab(id)!!.spot.item > 0)
+        rule.onRoot().performTouchInput { swipeRight(startX = centerX - 150f, endX = centerX + 150f) }
+        settle()
+        assertEquals(0, store.tab(id)!!.spot.item)
+    }
+
+    @Test fun imagesCanBeExpandedAndTabBarHidden() {
+        val store = activity.store
+        openLink("Gewöhnliche Wespenbiene")
+        shot("10-bild-zu")
+        rule.onNodeWithText("Bild anzeigen").performClick()
+        settle()
+        rule.onNodeWithText("Bild einklappen").assertExists()
+        shot("11-bild-offen")
+        ui { store.update { it.copy(tabBar = false) } }
+        rule.onNodeWithText("Menü").assertDoesNotExist()
+        shot("12-ohne-reiterleiste")
+    }
+}

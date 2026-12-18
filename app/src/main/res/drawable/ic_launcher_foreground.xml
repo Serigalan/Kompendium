@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An open book: two pages with lines of text, black on white. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:strokeColor="#000000"
+        android:strokeWidth="3.5"
+        android:strokeLineJoin="round"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M54,40 C47,35 38,34 30,35 L30,73 C38,72 47,73 54,78 C61,73 70,72 78,73 L78,35 C70,34 61,35 54,40 Z M54,40 L54,78" />
+    <path
+        android:strokeColor="#000000"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M36,45 L48,46.5 M36,52 L48,53.5 M36,59 L48,60.5 M36,66 L48,67.5 M60,46.5 L72,45 M60,53.5 L72,52 M60,60.5 L72,59 M60,67.5 L72,66" />
+</vector>
